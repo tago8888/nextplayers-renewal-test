@@ -791,3 +791,7 @@ a.profile--link:hover{border-color:rgba(255,122,26,.55);transform:translateY(-3p
   .table.is-stack td::before,.table.is-stack tbody th::before{content:attr(data-label);font-size:.72rem;font-weight:800;color:var(--np-dim)}
   .table-wrap:has(.is-stack){overflow:visible;border:0;background:none}
 }
+
+/* 테스트 환경 신청서 안내 (운영 빌드에서는 표시되지 않음) */
+.form-test-notice{margin-bottom:22px;background:rgba(255,72,40,.12);border-color:rgba(255,92,56,.55);color:#FFD2C4}
+.form-test-notice strong{color:#fff}

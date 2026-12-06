@@ -128,7 +128,9 @@
     var sending = false;
 
     form.setAttribute('novalidate', '');
-    form.innerHTML =
+    var testNotice = CFG.ENV === 'production' ? '' :
+      '<div class="notice-box form-test-notice" role="alert"><div><strong>테스트 환경 신청서입니다 — 실제 개인정보를 입력하지 마세요.</strong><br>이름·연락처·이메일 등은 <b>가상 정보</b>(예: 홍길동, 010-0000-0000, test@example.com)만 입력해 주세요. 이 화면에서 제출한 내용은 테스트용 시트에만 저장되며 실제 접수로 처리되지 않습니다.</div></div>';
+    form.innerHTML = testNotice +
       '<div class="form-grid">' + def.fields.map(function (f) { return fieldHTML(key, f); }).join('') + '</div>' +
       '<div class="hp-field" aria-hidden="true"><label>웹사이트(입력하지 마세요)<input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>' +
       '<div class="form-actions"><button type="submit" class="btn btn-primary btn-lg btn-block">' + esc(def.title) + ' 제출 <span class="arr">→</span></button>' +
