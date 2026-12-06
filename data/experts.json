@@ -1,0 +1,8 @@
+{
+  "_note": "전문가 네트워크. 공개 동의(consent:true)를 받은 인물만 이름·사진을 표시합니다. 빈 항목은 '프로필 준비 중' 템플릿으로 표시됩니다.",
+  "groups": [
+    { "key": "experts", "label": "현장 전문가", "en": "FIELD EXPERTS", "desc": "종목별 현장 경험을 갖춘 지도자·운영 전문가", "members": [{}, {}, {}, {}] },
+    { "key": "instructors", "label": "전문강사진", "en": "INSTRUCTORS", "desc": "공통교육(AI·마케팅·서비스·소통)과 종목별 전문교육 강사", "members": [{}, {}, {}, {}] },
+    { "key": "mentors", "label": "멘토", "en": "MENTORS", "desc": "먼저 진로를 전환한 선배 체육인 멘토", "members": [{}, {}, {}, {}] }
+  ]
+}

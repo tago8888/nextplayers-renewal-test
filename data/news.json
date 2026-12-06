@@ -1,0 +1,8 @@
+{
+  "_note": "공지사항(notice)·활동 소식(activity)·언론보도(press). 확인된 사실만 게재합니다. sample:true 항목은 테스트 환경에서만 표시됩니다.",
+  "items": [
+    { "id": "2026-11-26-domain", "category": "notice", "date": "2026-11-26", "title": "홈페이지 새 주소 오픈", "summary": "www.넥스트플레이어스.com 으로 접속하실 수 있습니다.", "body": "넥스트플레이어스 홈페이지가 새 주소(www.넥스트플레이어스.com)로 열렸습니다. 기존 주소로 접속하셔도 새 주소로 자동 연결됩니다." },
+    { "id": "2026-11-07-assembly", "category": "activity", "date": "2026-11-07", "title": "사단법인 넥스트플레이어스 발기인총회 개최", "summary": "정관을 확정하고 임원을 선출했습니다.", "body": "2026년 11월 7일 사단법인 넥스트플레이어스 발기인총회를 개최하여 정관을 확정하고 임원을 선출했습니다.", "image": "assets/images/founding-assembly-2026.jpg" },
+    { "id": "sample-press-001", "category": "press", "date": "2026-12-01", "title": "[테스트] 언론보도 게시물 예시", "summary": "언론보도 목록 화면 확인용 테스트 게시물입니다. 운영 환경에는 표시되지 않습니다.", "body": "이 게시물은 테스트 환경의 화면 확인용 예시입니다.", "sample": true }
+  ]
+}

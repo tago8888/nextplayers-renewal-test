@@ -1,0 +1,4 @@
+# 테스트 환경 — 모든 검색엔진 수집 차단
+# (운영 전환 시 tools/set-env.js production 빌드가 운영용 robots.txt로 교체합니다)
+User-agent: *
+Disallow: /

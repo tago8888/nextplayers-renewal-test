@@ -1,0 +1,23 @@
+{
+  "_note": "연구진 구성(제안 단계, 디자인 제안서 14p). 실제 인물 정보는 공개 동의(consent:true) 확인 후 입력합니다. tier: director(연구소장) / principal(책임연구원) / fellow(연구위원). area: 담당 연구 영역(제안서 기준). fieldYears: 현장 경력 연수(숫자), degree: 학위(예: 체육학 박사). 현장 경력과 학위가 모두 있으면 카드에 FIELD·Ph.D. 표시가 켜집니다. 인원은 배열에 항목을 추가하면 자동 확장됩니다. 개인의 기존 연구 실적과 연구소 자체 실적(research.json)을 혼동하지 않습니다.",
+  "status": "proposal",
+  "tiers": [
+    { "key": "director", "label": "연구소장", "en": "DIRECTOR" },
+    { "key": "principal", "label": "책임연구원", "en": "LEAD RESEARCHER" },
+    { "key": "fellow", "label": "연구위원", "en": "RESEARCH FELLOW" }
+  ],
+  "members": [
+    { "tier": "director", "name": "", "photo": "", "degree": "", "fieldYears": null, "affiliation": "", "position": "", "fields": [], "fieldCareer": "", "coachingCareer": "", "projectsLed": "", "papers": "", "contracts": "", "committees": "", "consent": false },
+    { "tier": "principal", "name": "", "photo": "", "area": "스포츠 정책·행정", "degree": "", "fieldYears": null, "affiliation": "", "position": "", "fields": [], "fieldCareer": "", "coachingCareer": "", "projectsLed": "", "papers": "", "contracts": "", "committees": "", "consent": false },
+    { "tier": "principal", "name": "", "photo": "", "area": "진로·직업전환", "degree": "", "fieldYears": null, "affiliation": "", "position": "", "fields": [], "fieldCareer": "", "coachingCareer": "", "projectsLed": "", "papers": "", "contracts": "", "committees": "", "consent": false },
+    { "tier": "principal", "name": "", "photo": "", "area": "스포츠 교육·복지", "degree": "", "fieldYears": null, "affiliation": "", "position": "", "fields": [], "fieldCareer": "", "coachingCareer": "", "projectsLed": "", "papers": "", "contracts": "", "committees": "", "consent": false },
+    { "tier": "fellow", "name": "", "photo": "", "degree": "", "fieldYears": null, "affiliation": "", "position": "", "fields": [], "fieldCareer": "", "coachingCareer": "", "projectsLed": "", "papers": "", "contracts": "", "committees": "", "consent": false },
+    { "tier": "fellow", "name": "", "photo": "", "degree": "", "fieldYears": null, "affiliation": "", "position": "", "fields": [], "fieldCareer": "", "coachingCareer": "", "projectsLed": "", "papers": "", "contracts": "", "committees": "", "consent": false },
+    { "tier": "fellow", "name": "", "photo": "", "degree": "", "fieldYears": null, "affiliation": "", "position": "", "fields": [], "fieldCareer": "", "coachingCareer": "", "projectsLed": "", "papers": "", "contracts": "", "committees": "", "consent": false },
+    { "tier": "fellow", "name": "", "photo": "", "degree": "", "fieldYears": null, "affiliation": "", "position": "", "fields": [], "fieldCareer": "", "coachingCareer": "", "projectsLed": "", "papers": "", "contracts": "", "committees": "", "consent": false },
+    { "tier": "fellow", "name": "", "photo": "", "degree": "", "fieldYears": null, "affiliation": "", "position": "", "fields": [], "fieldCareer": "", "coachingCareer": "", "projectsLed": "", "papers": "", "contracts": "", "committees": "", "consent": false },
+    { "tier": "fellow", "name": "", "photo": "", "degree": "", "fieldYears": null, "affiliation": "", "position": "", "fields": [], "fieldCareer": "", "coachingCareer": "", "projectsLed": "", "papers": "", "contracts": "", "committees": "", "consent": false },
+    { "tier": "fellow", "name": "", "photo": "", "degree": "", "fieldYears": null, "affiliation": "", "position": "", "fields": [], "fieldCareer": "", "coachingCareer": "", "projectsLed": "", "papers": "", "contracts": "", "committees": "", "consent": false },
+    { "tier": "fellow", "name": "", "photo": "", "degree": "", "fieldYears": null, "affiliation": "", "position": "", "fields": [], "fieldCareer": "", "coachingCareer": "", "projectsLed": "", "papers": "", "contracts": "", "committees": "", "consent": false }
+  ]
+}

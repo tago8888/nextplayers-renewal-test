@@ -1,0 +1,11 @@
+{
+  "_note": "교육 프로그램. status: open(신청 접수 중) / live(운영 중) / plan(추진 예정) / prep(준비 중). 일정·정원·장소는 확정된 경우에만 입력합니다.",
+  "items": [
+    { "id": "common-ai", "track": "공통교육", "title": "AI 활용 기초", "desc": "업무와 일상에서 바로 쓰는 생성형 AI·디지털 도구 활용", "status": "plan", "schedule": "", "place": "", "capacity": "" },
+    { "id": "common-marketing", "track": "공통교육", "title": "마케팅·브랜딩 기초", "desc": "나와 프로그램을 알리는 SNS·콘텐츠 마케팅", "status": "plan", "schedule": "", "place": "", "capacity": "" },
+    { "id": "common-service", "track": "공통교육", "title": "서비스·커뮤니케이션", "desc": "고객 응대, 보고·소통, 사회생활 기본 역량", "status": "plan", "schedule": "", "place": "", "capacity": "" },
+    { "id": "spec-coaching", "track": "종목별 전문교육", "title": "종목별 지도법·강습법", "desc": "수영·축구·태권도·농구 등 종목별 지도자 역량", "status": "plan", "schedule": "", "place": "", "capacity": "" },
+    { "id": "cert-support", "track": "자격 취득 지원", "title": "자격 과정 안내·준비 지원", "desc": "직무와 연계된 자격 경로 안내 및 준비 지원", "status": "plan", "schedule": "", "place": "", "capacity": "" },
+    { "id": "field-practice", "track": "현장실습", "title": "현장실습·사업 실무", "desc": "체육시설·기관 현장에서의 실무 경험", "status": "plan", "schedule": "", "place": "", "capacity": "" }
+  ]
+}

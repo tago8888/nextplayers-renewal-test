@@ -1,0 +1,468 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<title>NEXT PLAYERS 관리자</title>
+<!--
+  ============================================================================
+  NEXT PLAYERS 관리자 화면 (단일 파일)
+  - 이 파일은 두 곳에서 동일하게 동작합니다.
+    ① Google Apps Script 관리자 웹앱(Admin.html) : google.script.run → 실제 데이터 (Google 로그인 + 허용 목록 서버 확인)
+    ② 홈페이지 /admin/ : 개인정보 조회 기능 없음. 로컬 테스트 서버에서는 모의 데이터, 그 외에는 데모(가상 데이터)
+  - 비밀번호·토큰 등 인증정보를 이 파일에 저장하지 않습니다. (브라우저에서만 검사하는 인증 금지)
+  - 수정 후 `node tools/sync-apps-script.js` 로 apps-script/Admin.html 을 갱신하세요.
+  ============================================================================
+-->
+<style>
+:root{--navy:#0B1426;--navy2:#101C33;--navy3:#172745;--line:#E3E8F0;--bg:#F4F6FA;--text:#1A2233;--muted:#5D6B82;--red:#E5232E;--orange:#FF7A1A;--grad:linear-gradient(90deg,#E5232E,#FF7A1A);--ok:#1E9E5A;--warn:#B7791F;--font:"Pretendard Variable",Pretendard,-apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;font-family:var(--font);color:var(--text);background:var(--bg);font-size:15px;line-height:1.55;word-break:keep-all}
+button,input,select,textarea{font:inherit}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
+.logo{height:34px;width:auto;display:block}
+.logo-text{font-weight:900;font-style:italic;color:#fff;letter-spacing:-.02em}
+/* 로그인 */
+.gate{min-height:100vh;display:grid;place-items:center;padding:24px;background:radial-gradient(800px 500px at 85% 10%,rgba(229,35,46,.35),transparent 60%),var(--navy)}
+.gate__box{width:min(480px,100%);background:#fff;border-radius:16px;padding:34px 30px;box-shadow:0 30px 80px rgba(0,0,0,.45)}
+.gate__brand{background:var(--navy);margin:-34px -30px 24px;padding:22px 30px;border-radius:16px 16px 0 0;display:flex;align-items:center;justify-content:space-between}
+.gate__brand span{color:#FFB37A;font-size:.78rem;font-weight:800;letter-spacing:.14em}
+.gate h1{font-size:1.35rem;margin:0 0 6px}
+.gate p{color:var(--muted);margin:0 0 16px;font-size:.92rem}
+.mode{display:inline-block;padding:3px 10px;border-radius:999px;font-size:.75rem;font-weight:800;background:#FFF1E6;color:#B4530A;margin-bottom:12px}
+.field{margin-bottom:12px}.field label{display:block;font-weight:700;font-size:.86rem;margin-bottom:6px}
+.input,select.input,textarea.input{width:100%;min-height:44px;padding:9px 12px;border:1.5px solid #CBD3E0;border-radius:8px;background:#fff;color:var(--text)}
+textarea.input{min-height:110px;resize:vertical}
+.input:focus{outline:none;border-color:var(--orange);box-shadow:0 0 0 3px rgba(255,122,26,.2)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;padding:0 16px;border-radius:8px;border:0;font-weight:800;cursor:pointer;text-decoration:none;white-space:nowrap}
+.btn-primary{background:var(--grad);color:#fff}
+.btn-dark{background:var(--navy);color:#fff}
+.btn-line{background:#fff;color:var(--text);box-shadow:inset 0 0 0 1.5px #CBD3E0}
+.btn-line:hover{box-shadow:inset 0 0 0 1.5px var(--orange)}
+.btn-sm{min-height:34px;padding:0 12px;font-size:.85rem}
+.btn-block{width:100%}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+.msg{padding:12px 14px;border-radius:8px;font-size:.88rem;margin-top:12px}
+.msg--err{background:#FDECEC;color:#A11A1F}.msg--info{background:#EEF3FB;color:#22406E}.msg--warn{background:#FFF6E5;color:#7A4E00}
+.gate__links{display:grid;gap:10px;margin-top:6px}
+/* 앱 레이아웃 */
+.app{display:grid;grid-template-columns:250px 1fr;min-height:100vh}
+.side{background:var(--navy);color:#C9D2E3;padding:18px 12px;position:sticky;top:0;height:100vh;overflow-y:auto}
+.side__brand{display:flex;align-items:center;gap:10px;padding:4px 8px 16px;border-bottom:1px solid rgba(255,255,255,.1);margin-bottom:10px}
+.side__group{font-size:.7rem;font-weight:900;letter-spacing:.16em;color:#FF9A55;margin:16px 10px 6px}
+.side a{display:flex;justify-content:space-between;align-items:center;padding:9px 10px;border-radius:8px;text-decoration:none;font-weight:600;font-size:.92rem}
+.side a:hover{background:rgba(255,255,255,.06);color:#fff}
+.side a.on{background:rgba(255,122,26,.16);color:#fff;box-shadow:inset 3px 0 0 var(--orange)}
+.side .cnt{font-size:.72rem;font-weight:800;background:var(--red);color:#fff;border-radius:999px;padding:1px 7px}
+.main{min-width:0}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 24px;background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+.top h1{font-size:1.2rem;margin:0}
+.top__user{display:flex;align-items:center;gap:10px;font-size:.85rem;color:var(--muted);flex-wrap:wrap;justify-content:flex-end}
+.menu-btn{display:none}
+.content{padding:24px}
+.banner{padding:10px 14px;border-radius:8px;font-size:.85rem;font-weight:700;margin-bottom:16px}
+.banner--demo{background:#FFE08A;color:#3B2A00}.banner--mock{background:#E3F1FF;color:#0D3B73}.banner--live{background:#E6F6EC;color:#0F5A32}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px}
+.stat{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px;cursor:pointer;text-align:left}
+.stat:hover{border-color:var(--orange)}
+.stat b{display:block;font-size:1.8rem;font-weight:900;font-style:italic}
+.stat span{color:var(--muted);font-size:.85rem;font-weight:700}
+.stat em{font-style:normal;color:var(--red);font-weight:800;font-size:.8rem}
+.panel{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px;margin-top:16px}
+.panel h2{font-size:1.02rem;margin:0 0 12px}
+.filters{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-bottom:12px}
+.filters .field{margin:0}
+.filters .input{min-height:38px;padding:6px 10px;font-size:.88rem}
+.tbl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:#fff}
+table{width:100%;border-collapse:collapse;font-size:.87rem;min-width:760px}
+th,td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:#F7F9FC;font-weight:800;white-space:nowrap;position:sticky;top:0}
+tbody tr{cursor:pointer}tbody tr:hover td{background:#FFF8F2}
+.st{display:inline-block;padding:2px 9px;border-radius:999px;font-size:.75rem;font-weight:800;white-space:nowrap}
+.st-0{background:#FDECEC;color:#A11A1F}.st-1{background:#EEF3FB;color:#22406E}.st-2{background:#FFF6E5;color:#7A4E00}.st-3{background:#E6F6EC;color:#0F5A32}
+.muted{color:var(--muted)}.small{font-size:.82rem}
+.empty{padding:40px;text-align:center;color:var(--muted)}
+.drawer{position:fixed;inset:0;background:rgba(5,8,15,.5);display:flex;justify-content:flex-end;z-index:50}
+.drawer__panel{width:min(560px,100%);background:#fff;height:100%;overflow-y:auto;padding:22px}
+.drawer dl{display:grid;grid-template-columns:150px 1fr;margin:14px 0;border-top:1px solid var(--line)}
+.drawer dt,.drawer dd{margin:0;padding:9px 4px;border-bottom:1px solid var(--line);font-size:.88rem}
+.drawer dt{font-weight:800;color:var(--muted)}.drawer dd{white-space:pre-wrap;word-break:break-word}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.spacer{flex:1}
+.json{width:100%;min-height:260px;font-family:Consolas,monospace;font-size:.8rem}
+.list-item{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.check li{margin:6px 0}
+@media (max-width:900px){.app{grid-template-columns:1fr}.side{position:fixed;left:0;top:0;bottom:0;width:260px;z-index:40;transform:translateX(-100%);transition:transform .2s}.side.open{transform:none}.menu-btn{display:inline-flex}.content{padding:14px}.top{padding:10px 14px}.drawer dl{grid-template-columns:1fr}.drawer dt{border-bottom:0;padding-bottom:0}}
+</style>
+</head>
+<body>
+
+<!-- 로그인 / 접근 화면 -->
+<section class="gate" id="gate" aria-labelledby="gateTitle">
+  <div class="gate__box">
+    <div class="gate__brand"><img class="logo" id="gateLogo" alt="NEXT PLAYERS"><span>ADMIN</span></div>
+    <div id="gateBody"><p>불러오는 중…</p></div>
+  </div>
+</section>
+
+<!-- 관리자 앱 -->
+<div class="app" id="app" hidden>
+  <nav class="side" id="side" aria-label="관리자 메뉴"></nav>
+  <div class="main">
+    <header class="top">
+      <div class="row"><button class="btn btn-line btn-sm menu-btn" id="menuBtn" aria-label="메뉴 열기" aria-controls="side">☰</button><h1 id="viewTitle">대시보드</h1></div>
+      <div class="top__user"><span id="who"></span><button class="btn btn-line btn-sm" id="refreshBtn">새로고침</button><button class="btn btn-dark btn-sm" id="logoutBtn">로그아웃</button></div>
+    </header>
+    <div class="content" id="content"></div>
+  </div>
+</div>
+<div class="drawer" id="drawer" hidden role="dialog" aria-modal="true" aria-labelledby="drawerTitle"><div class="drawer__panel" id="drawerPanel"></div></div>
+
+<script src="../assets/js/config.js"></script>
+<script src="../assets/js/forms-schema.js"></script>
+<script>
+(function () {
+  'use strict';
+  var CFG = window.NP_CONFIG || {};
+  var SITE_URL = (CFG.SITE_URL || 'https://www.xn--b60bq4k1zjba330b16c0z3aiie.com').replace(/\/$/, '');
+  var IS_GAS = !!(window.google && google.script && google.script.run);
+  var IS_LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+  var BASE = IS_GAS ? SITE_URL + '/' : '../';
+  var MODE = IS_GAS ? 'live' : (IS_LOCAL ? 'mock' : 'public');
+  var STATUSES = ['신규 접수', '확인 완료', '상담 진행', '처리 완료'];
+  var IDLE_LIMIT = 30 * 60 * 1000;
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+
+  ['gateLogo'].forEach(function (id) { var i = $('#' + id); i.src = BASE + 'assets/images/logo-nextplayers.png'; i.onerror = function () { i.outerHTML = '<span class="logo-text">NEXT PLAYERS</span>'; }; });
+
+  /* ------------------------------------------------------------------
+   *  데이터 어댑터 — 화면은 같은 함수(bootstrap/list/update)만 호출
+   * ------------------------------------------------------------------ */
+  var mockUser = '';
+  var API = {
+    live: function (fn, args) {
+      return new Promise(function (resolve, reject) {
+        var r = google.script.run.withSuccessHandler(resolve).withFailureHandler(function (e) { reject(new Error(e && e.message || String(e))); });
+        r[fn].apply(r, args || []);
+      });
+    },
+    mock: function (fn, args) {
+      return fetch('/__mock/admin', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Mock-User': mockUser }, body: JSON.stringify({ fn: fn, args: args || [] }) })
+        .then(function (r) { return r.json(); }).then(function (j) { if (!j.ok) throw new Error(j.error); return j.result; });
+    },
+    demo: function (fn, args) { return Promise.resolve(Demo[fn].apply(null, args || [])); }
+  };
+  var call = API.demo;
+
+  /* 데모(가상 데이터) — 개인정보 아님. 화면 확인용 */
+  var Demo = (function () {
+    var F = (window.NP_FORMS && NP_FORMS.forms) || {};
+    var db = {};
+    var names = ['가상선수A', '가상선수B', '가상선수C', '가상선수D', '가상선수E'];
+    Object.keys(F).forEach(function (k, ki) {
+      var d = F[k];
+      var head = ['신청번호', '접수일시'].concat(d.fields.map(function (f) { return f.col || f.label; })).concat(['동의버전', '접수경로', '처리상태', '관리자메모', '최종수정']);
+      var rows = [];
+      for (var i = 0; i < (ki === 0 ? 5 : 2); i++) {
+        var row = ['DEMO-' + d.prefix + '-' + (i + 1), '2026-12-0' + (i % 3 + 1) + ' 1' + i + ':00:00'];
+        d.fields.forEach(function (f) {
+          if (f.type === 'agree') row.push(f.required ? 'Y (데모)' : '');
+          else if (f.options) row.push(f.options[(i + ki) % f.options.length]);
+          else if (f.type === 'tel') row.push('010-0000-000' + i);
+          else if (f.type === 'email') row.push('demo' + i + '@example.com');
+          else if (/name|Name/.test(f.key)) row.push(names[i % names.length]);
+          else row.push(f.type === 'textarea' ? '(데모 입력 내용)' : '');
+        });
+        row.push('demo', '/apply/' + k + '.html', STATUSES[i % 4], '', '');
+        rows.push(row);
+      }
+      db[k] = { key: k, title: d.title, columns: head, rows: rows, legacy: false };
+    });
+    return {
+      api_bootstrap: function () {
+        return { email: 'demo (가상 데이터)', version: 'demo', statuses: STATUSES,
+          forms: Object.keys(db).map(function (k) { return { key: k, title: db[k].title, total: db[k].rows.length, fresh: db[k].rows.filter(function (r) { return r[db[k].columns.indexOf('처리상태')] === STATUSES[0]; }).length, exists: true }; }),
+          legacy: [{ key: 'legacy_athlete', title: '[기존] 선수 사전등록', total: 0, exists: false, legacy: true }, { key: 'legacy_partner', title: '[기존] 파트너 문의', total: 0, exists: false, legacy: true }] };
+      },
+      api_list: function (k) { return db[k] || { key: k, title: k, columns: ['신청번호'], rows: [], legacy: true }; },
+      api_update: function (k, id, st, memo) {
+        var t = db[k]; var r = t.rows.filter(function (x) { return x[0] === id; })[0]; var c = t.columns.indexOf('처리상태');
+        r[c] = st; r[c + 1] = memo; r[c + 2] = new Date().toLocaleString('ko-KR') + ' demo'; return { ok: true };
+      }
+    };
+  })();
+
+  /* ------------------------------------------------------------------
+   *  접근 화면
+   * ------------------------------------------------------------------ */
+  function gate() {
+    var b = $('#gateBody');
+    if (MODE === 'live') { b.innerHTML = '<span class="mode">Google 계정 인증</span><h1 id="gateTitle">관리자 확인 중</h1><p>로그인한 Google 계정의 관리자 권한을 서버에서 확인하고 있습니다…</p>'; start(API.live); return; }
+    if (MODE === 'mock') {
+      b.innerHTML = '<span class="mode">로컬 테스트 모드</span><h1 id="gateTitle">관리자 로그인 (모의)</h1>' +
+        '<p>로컬 테스트 서버에서 실제 Apps Script 코드(Code.gs)로 권한을 확인합니다. 운영 환경에서는 Google 계정 로그인으로 대체됩니다.</p>' +
+        '<form id="mockForm"><div class="field"><label for="mockEmail">테스트 관리자 이메일</label><input class="input" id="mockEmail" type="email" autocomplete="off" placeholder="admin@test.local" required></div>' +
+        '<button class="btn btn-primary btn-block">로그인</button></form><div id="gateMsg"></div>' +
+        '<p class="small muted" style="margin-top:12px">로컬 모의 서버의 허용 목록: admin@test.local (테스트 전용 값)</p>';
+      $('#mockForm').addEventListener('submit', function (e) { e.preventDefault(); mockUser = $('#mockEmail').value.trim().toLowerCase(); start(API.mock); });
+      return;
+    }
+    b.innerHTML = '<span class="mode">공개 홈페이지</span><h1 id="gateTitle">관리자 접속 안내</h1>' +
+      '<p>신청자 개인정보는 이 공개 페이지에서 조회할 수 없습니다. 관리자는 Google 계정으로 인증되는 별도 관리자 앱에서 업무를 처리합니다.</p>' +
+      '<div class="gate__links">' +
+      (CFG.ADMIN_APP_URL ? '<a class="btn btn-primary btn-block" href="' + esc(CFG.ADMIN_APP_URL) + '" rel="noopener">Google 계정으로 관리자 앱 열기</a>' : '<div class="msg msg--warn">관리자 앱 주소가 아직 설정되지 않았습니다. (config.js → ADMIN_APP_URL, 권한 승인 후 설정)</div>') +
+      '<button class="btn btn-line btn-block" id="demoBtn">데모 화면 보기 (가상 데이터)</button>' +
+      '<button class="btn btn-line btn-block" id="contentBtn">콘텐츠 관리 도구 (공개 콘텐츠 JSON)</button></div>';
+    $('#demoBtn').addEventListener('click', function () { start(API.demo); });
+    $('#contentBtn').addEventListener('click', function () { start(API.demo, 'content:news'); });
+  }
+
+  var boot = null, current = 'dashboard', listCache = {};
+  function start(adapter, firstView) {
+    call = adapter;
+    call('api_bootstrap').then(function (b) {
+      boot = b; STATUSES = b.statuses || STATUSES;
+      $('#gate').hidden = true; $('#app').hidden = false;
+      $('#who').textContent = b.email;
+      renderSide(); go(firstView || 'dashboard'); armIdle();
+    }).catch(function (err) {
+      var m = /UNAUTHORIZED/.test(err.message) ? '관리자 권한이 없는 계정입니다. 허용된 관리자 계정으로 로그인해 주세요.' : '연결에 실패했습니다: ' + err.message;
+      var box = $('#gateMsg') || $('#gateBody');
+      box.insertAdjacentHTML('beforeend', '<div class="msg msg--err" role="alert">' + esc(m) + '</div>');
+    });
+  }
+  function logout() {
+    boot = null; mockUser = ''; listCache = {};
+    $('#app').hidden = true; $('#gate').hidden = false; $('#content').innerHTML = '';
+    if (MODE === 'live') { $('#gateBody').innerHTML = '<h1>로그아웃되었습니다</h1><p>Google 계정에서 로그아웃하려면 Google 계정 메뉴를 이용해 주세요.</p>'; return; }
+    gate();
+  }
+  var idleTimer;
+  function armIdle() {
+    if (MODE === 'live') return;
+    var reset = function () { clearTimeout(idleTimer); idleTimer = setTimeout(function () { if (boot) { logout(); alert('30분 동안 사용하지 않아 로그아웃되었습니다.'); } }, IDLE_LIMIT); };
+    ['click', 'keydown'].forEach(function (ev) { document.addEventListener(ev, reset); }); reset();
+  }
+
+  /* ------------------------------------------------------------------
+   *  메뉴
+   * ------------------------------------------------------------------ */
+  var CONTENT_VIEWS = [['researchers', '연구진 관리', 'data/researchers.json'], ['research', '연구 실적 관리', 'data/research.json'], ['news-notice', '공지사항 관리', 'data/news.json'], ['news-activity', '활동 소식 관리', 'data/news.json']];
+  function renderSide() {
+    var f = boot.forms.map(function (x) { return '<a href="#" data-view="list:' + x.key + '">' + esc(x.title.replace(' 신청', '').replace('기업·기관 협력', '기업·기관 문의')) + (x.fresh ? '<span class="cnt">' + x.fresh + '</span>' : '') + '</a>'; }).join('');
+    var l = (boot.legacy || []).map(function (x) { return '<a href="#" data-view="list:' + x.key + '">' + esc(x.title) + '<span class="small">' + (x.exists ? x.total : '-') + '</span></a>'; }).join('');
+    $('#side').innerHTML = '<div class="side__brand"><img class="logo" src="' + BASE + 'assets/images/logo-nextplayers.png" alt="NEXT PLAYERS" onerror="this.outerHTML=\'<span class=logo-text>NEXT PLAYERS</span>\'"></div>' +
+      '<a href="#" data-view="dashboard">대시보드</a><div class="side__group">신청 관리</div>' + f +
+      '<div class="side__group">기존 데이터 (읽기 전용)</div>' + l +
+      '<div class="side__group">콘텐츠 관리</div>' + CONTENT_VIEWS.map(function (c) { return '<a href="#" data-view="content:' + c[0] + '">' + c[1] + '</a>'; }).join('') +
+      '<div class="side__group">시스템</div><a href="#" data-view="settings">환경설정</a><a href="' + BASE + 'index.html" target="_blank" rel="noopener">홈페이지 보기 ↗</a>';
+    $('#side').onclick = function (e) { var a = e.target.closest('a[data-view]'); if (!a) return; e.preventDefault(); go(a.getAttribute('data-view')); $('#side').classList.remove('open'); };
+  }
+  function go(view) {
+    current = view;
+    document.querySelectorAll('#side a[data-view]').forEach(function (a) { a.classList.toggle('on', a.getAttribute('data-view') === view); });
+    var c = $('#content');
+    var envLabel = boot && boot.env === 'production' ? '운영 데이터' : boot && boot.env === 'test' ? '테스트 데이터' : '환경 미설정';
+    var sheetInfo = boot && boot.sheetName ? ' · 연결된 시트: ' + esc(boot.sheetName) : '';
+    var banner = MODE === 'live' ? '<div class="banner ' + (boot && boot.env === 'production' ? 'banner--live' : 'banner--mock') + '">' + envLabel + sheetInfo + ' · Google 계정 인증됨 · 개인정보 취급에 유의하세요</div>' :
+      MODE === 'mock' && call === API.mock ? '<div class="banner banner--mock">로컬 테스트 모드 · 모의 스프레드시트 데이터 (tools/.mock-data)' + sheetInfo + '</div>' :
+      '<div class="banner banner--demo">데모 화면 · 가상 데이터이며 실제 신청자 정보가 아닙니다</div>';
+    c.innerHTML = banner + '<div id="view"></div>';
+    if (view === 'dashboard') return dashboard();
+    if (view === 'settings') return settings();
+    if (view.indexOf('list:') === 0) return listView(view.slice(5));
+    if (view.indexOf('content:') === 0) return contentView(view.slice(8));
+  }
+
+  /* ------------------------------------------------------------------
+   *  대시보드
+   * ------------------------------------------------------------------ */
+  function dashboard() {
+    $('#viewTitle').textContent = '대시보드';
+    var total = boot.forms.reduce(function (s, x) { return s + x.total; }, 0), fresh = boot.forms.reduce(function (s, x) { return s + x.fresh; }, 0);
+    $('#view').innerHTML = '<div class="cards"><div class="stat" style="cursor:default"><span>전체 신청</span><b>' + total + '</b></div><div class="stat" style="cursor:default"><span>신규 접수(미확인)</span><b style="color:var(--red)">' + fresh + '</b></div></div>' +
+      '<div class="panel"><h2>신청 유형별 현황</h2><div class="cards">' + boot.forms.map(function (x) {
+        return '<button class="stat" data-go="list:' + x.key + '"><span>' + esc(x.title) + '</span><b>' + x.total + '</b>' + (x.fresh ? '<em>신규 ' + x.fresh + '건</em>' : '<span class="small">신규 없음</span>') + (x.exists ? '' : '<div class="small muted">시트 미생성</div>') + '</button>';
+      }).join('') + '</div></div>' +
+      '<div class="panel"><h2>처리 상태 기준</h2><p class="small muted">' + STATUSES.map(function (s, i) { return '<span class="st st-' + i + '">' + s + '</span>'; }).join(' → ') + '</p></div>';
+    $('#view').onclick = function (e) { var b = e.target.closest('[data-go]'); if (b) go(b.getAttribute('data-go')); };
+  }
+
+  /* ------------------------------------------------------------------
+   *  신청자 목록 / 검색 / 필터 / 상세 / 상태 변경 / CSV
+   * ------------------------------------------------------------------ */
+  function colIdx(t, names) { for (var i = 0; i < names.length; i++) { var j = t.columns.indexOf(names[i]); if (j > -1) return j; } return -1; }
+  function listView(key) {
+    $('#view').innerHTML = '<div class="empty">불러오는 중…</div>';
+    call('api_list', [key]).then(function (t) {
+      listCache[key] = t;
+      $('#viewTitle').textContent = t.title;
+      var iStatus = t.columns.indexOf('처리상태'), iDate = colIdx(t, ['접수일시', '제출시각']), iName = colIdx(t, ['성명', '성명(단체명)', '기관명', '성함', '담당자']),
+        iSport = colIdx(t, ['운동 종목', '종목', '관련 종목']), iPhone = colIdx(t, ['연락처']), iType = colIdx(t, ['현재 상태', '희망 교육', '협력 유형', '기관 유형', '가입 구분', '선수경력', '파트너십유형']);
+      var sports = iSport > -1 ? t.rows.map(function (r) { return r[iSport]; }).filter(function (v, i, a) { return v && a.indexOf(v) === i; }).sort() : [];
+      $('#view').innerHTML =
+        (t.legacy ? '<div class="banner banner--mock">기존 운영 시트입니다. 원본 시트는 수정하지 않으며, 처리 상태·메모는 별도 시트(_처리상태)에 기록됩니다.</div>' : '') +
+        '<div class="filters" role="search">' +
+        '<div class="field"><label for="fQ">검색</label><input class="input" id="fQ" type="search" placeholder="이름·연락처·내용"></div>' +
+        '<div class="field"><label for="fFrom">접수일 시작</label><input class="input" id="fFrom" type="date"></div>' +
+        '<div class="field"><label for="fTo">접수일 종료</label><input class="input" id="fTo" type="date"></div>' +
+        '<div class="field"><label for="fSt">처리 상태</label><select class="input" id="fSt"><option value="">전체</option>' + STATUSES.map(function (s) { return '<option>' + s + '</option>'; }).join('') + '</select></div>' +
+        (sports.length ? '<div class="field"><label for="fSp">종목</label><select class="input" id="fSp"><option value="">전체</option>' + sports.map(function (s) { return '<option>' + esc(s) + '</option>'; }).join('') + '</select></div>' : '') +
+        '<span class="spacer"></span><button class="btn btn-line btn-sm" id="csvBtn">CSV 다운로드</button></div>' +
+        '<p class="small muted" id="cnt" aria-live="polite"></p><div class="tbl-wrap"><table><thead><tr><th>신청번호</th><th>접수일시</th><th>성명/기관</th><th>연락처</th><th>구분</th>' + (iSport > -1 ? '<th>종목</th>' : '') + '<th>처리 상태</th></tr></thead><tbody id="tb"></tbody></table></div>';
+      var filtered = [];
+      function norm(d) { var m = String(d).match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/); return m ? m[1] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2) : ''; }
+      function draw() {
+        var q = $('#fQ').value.trim().toLowerCase(), st = $('#fSt').value, from = $('#fFrom').value, to = $('#fTo').value, sp = $('#fSp') ? $('#fSp').value : '';
+        filtered = t.rows.filter(function (r) {
+          var d = norm(r[iDate]);
+          return (!q || r.join(' ').toLowerCase().indexOf(q) > -1) && (!st || r[iStatus] === st) && (!sp || r[iSport] === sp) && (!from || d >= from) && (!to || d <= to);
+        }).sort(function (a, b) { return norm(b[iDate]) < norm(a[iDate]) ? -1 : 1; });
+        $('#cnt').textContent = '전체 ' + t.rows.length + '건 중 ' + filtered.length + '건';
+        $('#tb').innerHTML = filtered.length ? filtered.map(function (r) {
+          var si = STATUSES.indexOf(r[iStatus]);
+          return '<tr tabindex="0" data-id="' + esc(r[0]) + '"><td>' + esc(r[0]) + '</td><td>' + esc(r[iDate]) + '</td><td><strong>' + esc(r[iName]) + '</strong></td><td>' + esc(r[iPhone]) + '</td><td>' + esc(iType > -1 ? r[iType] : '') + '</td>' +
+            (iSport > -1 ? '<td>' + esc(r[iSport]) + '</td>' : '') + '<td><span class="st st-' + Math.max(si, 0) + '">' + esc(r[iStatus] || '-') + '</span></td></tr>';
+        }).join('') : '<tr><td colspan="7" class="empty">' + (t.rows.length ? '조건에 맞는 신청이 없습니다.' : '아직 접수된 신청이 없습니다.') + '</td></tr>';
+      }
+      ['fQ', 'fSt', 'fFrom', 'fTo', 'fSp'].forEach(function (id) { var el = $('#' + id); if (el) { el.addEventListener('input', draw); el.addEventListener('change', draw); } });
+      $('#tb').addEventListener('click', function (e) { var tr = e.target.closest('tr[data-id]'); if (tr) detail(key, tr.getAttribute('data-id')); });
+      $('#tb').addEventListener('keydown', function (e) { var tr = e.target.closest('tr[data-id]'); if (tr && e.key === 'Enter') detail(key, tr.getAttribute('data-id')); });
+      $('#csvBtn').addEventListener('click', function () {
+        if (!filtered.length) return alert('내려받을 데이터가 없습니다.');
+        if (!confirm('개인정보가 포함된 파일입니다.\n업무 목적 외 사용·외부 공유를 금지하며, 사용 후 즉시 삭제해 주세요.\n\n' + filtered.length + '건을 내려받을까요?')) return;
+        var csv = '﻿' + [t.columns].concat(filtered).map(function (r) { return r.map(function (c) { var s = String(c == null ? '' : c); if (/^[=+\-@]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; }).join(','); }).join('\r\n');
+        var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+        a.download = 'nextplayers_' + key + '_' + new Date().toISOString().slice(0, 10) + '.csv'; document.body.appendChild(a); a.click(); a.remove();
+      });
+      draw();
+    }).catch(function (err) { $('#view').innerHTML = '<div class="msg msg--err">불러오지 못했습니다: ' + esc(err.message) + '</div>'; if (/UNAUTHORIZED/.test(err.message)) logout(); });
+  }
+
+  function detail(key, id) {
+    var t = listCache[key], r = t.rows.filter(function (x) { return x[0] === id; })[0]; if (!r) return;
+    var iStatus = t.columns.indexOf('처리상태'), iMemo = t.columns.indexOf('관리자메모'), iUpd = t.columns.indexOf('최종수정');
+    var dl = t.columns.map(function (c, i) { if (i === iStatus || i === iMemo) return ''; return '<dt>' + esc(c) + '</dt><dd>' + (r[i] === '' || r[i] == null ? '<span class="muted">-</span>' : esc(r[i])) + '</dd>'; }).join('');
+    $('#drawerPanel').innerHTML = '<div class="row"><h2 id="drawerTitle" style="margin:0;font-size:1.1rem">신청 상세</h2><span class="spacer"></span><button class="btn btn-line btn-sm" id="dClose">닫기</button></div>' +
+      '<p class="small muted">' + esc(t.title) + ' · ' + esc(id) + '</p>' +
+      '<div class="panel" style="margin-top:8px"><div class="field"><label for="dSt">처리 상태</label><select class="input" id="dSt">' + STATUSES.map(function (s) { return '<option' + (s === r[iStatus] ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select></div>' +
+      '<div class="field"><label for="dMemo">관리자 메모</label><textarea class="input" id="dMemo" maxlength="2000">' + esc(r[iMemo] || '') + '</textarea></div>' +
+      '<div class="row"><button class="btn btn-primary" id="dSave">저장</button><span class="small muted" id="dMsg" aria-live="polite">' + (r[iUpd] ? '최종 수정: ' + esc(r[iUpd]) : '') + '</span></div></div>' +
+      '<dl>' + dl + '</dl>';
+    $('#drawer').hidden = false; $('#dSt').focus();
+    $('#dClose').onclick = closeDrawer;
+    $('#dSave').onclick = function () {
+      var btn = $('#dSave'); btn.disabled = true; $('#dMsg').textContent = '저장 중…';
+      call('api_update', [key, id, $('#dSt').value, $('#dMemo').value]).then(function () {
+        $('#dMsg').textContent = '저장되었습니다.'; btn.disabled = false;
+        return call('api_bootstrap').then(function (b) { boot = b; renderSide(); go('list:' + key); });
+      }).catch(function (err) { $('#dMsg').textContent = '저장 실패: ' + err.message; btn.disabled = false; });
+    };
+  }
+  function closeDrawer() { $('#drawer').hidden = true; }
+  $('#drawer').addEventListener('click', function (e) { if (e.target.id === 'drawer') closeDrawer(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeDrawer(); });
+
+  /* ------------------------------------------------------------------
+   *  콘텐츠 관리 (공개 콘텐츠 JSON — 개인정보와 분리)
+   *  현재 단계: 편집 → JSON 내려받기 → data 폴더 교체 후 배포.
+   *  저장소 직접 쓰기 기능은 인증 검증 이후 활성화합니다.
+   * ------------------------------------------------------------------ */
+  var contentState = {};
+  function contentView(kind) {
+    var def = CONTENT_VIEWS.filter(function (c) { return c[0] === kind; })[0] || CONTENT_VIEWS[2];
+    kind = def[0];
+    $('#viewTitle').textContent = def[1];
+    $('#view').innerHTML = '<div class="empty">불러오는 중…</div>';
+    var file = def[2];
+    var p = contentState[file] ? Promise.resolve(contentState[file]) : fetch(BASE + file, { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(function (j) { contentState[file] = j; return j; });
+    p.then(function (data) { renderContent(kind, file, data); })
+      .catch(function (err) { $('#view').innerHTML = '<div class="msg msg--err">공개 콘텐츠를 불러오지 못했습니다: ' + esc(err.message) + '</div>'; });
+  }
+  var SCHEMAS = {
+    'news-notice': { arr: 'items', filter: { category: 'notice' }, fields: [['id', 'ID(영문·숫자)'], ['date', '날짜(YYYY-MM-DD)'], ['title', '제목'], ['summary', '요약'], ['body', '본문', 'textarea']] },
+    'news-activity': { arr: 'items', filter: { category: 'activity' }, fields: [['id', 'ID(영문·숫자)'], ['date', '날짜(YYYY-MM-DD)'], ['title', '제목'], ['summary', '요약'], ['body', '본문', 'textarea'], ['image', '이미지 경로(선택)']] },
+    'research': { arr: 'items', fields: [['id', 'ID'], ['title', '연구 제목'], ['category', '분류', 'select:categories'], ['field', '연구 분야', 'select:fields'], ['year', '연도'], ['period', '연구 기간'], ['researchers', '연구진(쉼표 구분)', 'list'], ['client', '발주기관'], ['summary', '연구 요약', 'textarea'], ['pdf', '보고서 PDF 경로'], ['link', '원문 링크'], ['doi', 'DOI']] },
+    'researchers': { arr: 'members', fields: [['tier', '구분', 'select:tiers'], ['name', '성명'], ['photo', '사진 경로'], ['degree', '학위'], ['affiliation', '대학·기관 소속'], ['position', '직위'], ['fields', '전문 연구 분야(쉼표 구분)', 'list'], ['fieldCareer', '현장 경력', 'textarea'], ['coachingCareer', '스포츠 지도·교육 경력', 'textarea'], ['projectsLed', '직접 수행한 사업·현장 운영 실적', 'textarea'], ['papers', '주요 논문 및 저서(개인 실적)', 'textarea'], ['contracts', '연구용역 수행 실적(개인 실적)', 'textarea'], ['committees', '학회·위원회 활동', 'textarea'], ['consent', '공개 동의 확인', 'bool']] }
+  };
+  function renderContent(kind, file, data) {
+    var S = SCHEMAS[kind], all = data[S.arr];
+    var items = all.map(function (it, i) { return { it: it, i: i }; }).filter(function (x) { return !S.filter || Object.keys(S.filter).every(function (k) { return x.it[k] === S.filter[k]; }); });
+    $('#view').innerHTML = '<div class="msg msg--info">공개 콘텐츠만 다룹니다(개인정보 없음). 편집 후 <b>JSON 내려받기</b> → 저장소 <code>' + esc(file) + '</code> 교체 → 테스트 환경 확인 → 배포 순서로 반영합니다. 저장소 직접 반영 기능은 관리자 인증 검증 후 활성화 예정입니다.</div>' +
+      '<div class="panel"><div class="row"><h2 style="margin:0">' + items.length + '건</h2><span class="spacer"></span><button class="btn btn-primary btn-sm" id="cAdd">+ 새 항목</button><button class="btn btn-line btn-sm" id="cDown">JSON 내려받기</button></div>' +
+      (items.length ? items.map(function (x) {
+        var label = x.it.title || x.it.name || (x.it.tier ? x.it.tier + ' (이름 미입력)' : x.it.id);
+        return '<div class="list-item"><div><strong>' + esc(label) + '</strong> ' + (x.it.sample ? '<span class="st st-2">테스트</span>' : '') + (x.it.consent === false && kind === 'researchers' ? '<span class="st st-0">공개 동의 미확인</span>' : '') + '<div class="small muted">' + esc(x.it.date || x.it.year || x.it.affiliation || '') + '</div></div>' +
+          '<div class="row"><button class="btn btn-line btn-sm" data-edit="' + x.i + '">편집</button><button class="btn btn-line btn-sm" data-del="' + x.i + '">삭제</button></div></div>';
+      }).join('') : '<div class="empty">등록된 항목이 없습니다.</div>') + '</div>' +
+      '<div class="panel" id="cForm" hidden></div>';
+    $('#cAdd').onclick = function () { editItem(kind, file, data, -1); };
+    $('#cDown').onclick = function () {
+      var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+      a.download = file.split('/').pop(); document.body.appendChild(a); a.click(); a.remove();
+    };
+    $('#view').onclick = function (e) {
+      var ed = e.target.closest('[data-edit]'), de = e.target.closest('[data-del]');
+      if (ed) editItem(kind, file, data, +ed.getAttribute('data-edit'));
+      if (de && confirm('이 항목을 목록에서 삭제할까요? (JSON 내려받기 전까지는 실제 홈페이지에 반영되지 않습니다)')) { data[S.arr].splice(+de.getAttribute('data-del'), 1); renderContent(kind, file, data); }
+    };
+  }
+  function editItem(kind, file, data, idx) {
+    var S = SCHEMAS[kind], it = idx > -1 ? data[S.arr][idx] : Object.assign({}, S.filter || {});
+    var opts = { categories: data.categories || [], fields: data.fields || [], tiers: (data.tiers || []).map(function (t) { return t.key; }) };
+    var html = '<h2>' + (idx > -1 ? '항목 편집' : '새 항목') + '</h2>' + S.fields.map(function (f) {
+      var v = it[f[0]], id = 'ce-' + f[0], t = f[2] || 'text';
+      if (t === 'textarea') return '<div class="field"><label for="' + id + '">' + f[1] + '</label><textarea class="input" id="' + id + '">' + esc(v || '') + '</textarea></div>';
+      if (t === 'bool') return '<div class="field"><label><input type="checkbox" id="' + id + '"' + (v ? ' checked' : '') + '> ' + f[1] + ' (본인 서면·이메일 동의 확인 후 체크)</label></div>';
+      if (t.indexOf('select:') === 0) return '<div class="field"><label for="' + id + '">' + f[1] + '</label><select class="input" id="' + id + '">' + opts[t.slice(7)].map(function (o) { return '<option' + (o === v ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select></div>';
+      return '<div class="field"><label for="' + id + '">' + f[1] + '</label><input class="input" id="' + id + '" value="' + esc(Array.isArray(v) ? v.join(', ') : (v || '')) + '"></div>';
+    }).join('') + '<div class="row"><button class="btn btn-primary" id="ceSave">목록에 반영</button><button class="btn btn-line" id="ceCancel">취소</button></div>';
+    var box = $('#cForm'); box.innerHTML = html; box.hidden = false; box.scrollIntoView({ behavior: 'smooth' });
+    $('#ceCancel').onclick = function () { box.hidden = true; };
+    $('#ceSave').onclick = function () {
+      var o = Object.assign({}, it);
+      S.fields.forEach(function (f) {
+        var el = $('#ce-' + f[0]), t = f[2] || 'text';
+        if (t === 'bool') o[f[0]] = el.checked;
+        else if (t === 'list') o[f[0]] = el.value.split(',').map(function (s) { return s.trim(); }).filter(String);
+        else if (f[0] === 'year') o[f[0]] = Number(el.value) || el.value;
+        else o[f[0]] = el.value.trim();
+      });
+      if ('title' in o && !o.title) return alert('제목을 입력해 주세요.');
+      if (S.filter) Object.assign(o, S.filter);
+      if (idx > -1) data[S.arr][idx] = o; else data[S.arr].push(o);
+      renderContent(kind, file, data);
+    };
+  }
+
+  /* ------------------------------------------------------------------
+   *  환경설정
+   * ------------------------------------------------------------------ */
+  function settings() {
+    $('#viewTitle').textContent = '환경설정';
+    var modeName = { live: 'Google Apps Script 관리자 앱 (실데이터)', mock: '로컬 테스트 서버 (모의 데이터)', public: '공개 홈페이지 (데모)' }[MODE];
+    $('#view').innerHTML = '<div class="panel"><h2>연결 상태</h2><table style="min-width:0"><tbody>' +
+      '<tr><th>실행 모드</th><td>' + esc(modeName) + '</td></tr>' +
+      '<tr><th>서버 버전</th><td>' + esc(boot.version) + '</td></tr>' +
+      '<tr><th>로그인 계정</th><td>' + esc(boot.email) + '</td></tr>' +
+      '<tr><th>홈페이지 환경</th><td>' + esc(CFG.ENV || '(Apps Script 내부)') + '</td></tr>' +
+      '<tr><th>신청 접수 주소</th><td>' + (CFG.APPS_SCRIPT_URL ? '설정됨' : (MODE === 'live' ? '-' : '미설정 (로컬 모의 서버 사용)')) + '</td></tr></tbody></table></div>' +
+      '<div class="panel"><h2>보안 점검 항목</h2><ul class="check small">' +
+      '<li>✔ 관리자 비밀번호를 HTML·JS에 저장하지 않음 (Google 계정 + 서버 허용 목록)</li>' +
+      '<li>✔ 모든 관리자 API는 서버(Apps Script)에서 권한 확인</li>' +
+      '<li>✔ 공개 홈페이지에서는 개인정보 조회 불가</li>' +
+      '<li>☐ 기존 운영 admin.html에 노출된 비밀번호 교체 및 기존 doGet 보호 방식 개선 — <b>소유자 권한 필요</b></li>' +
+      '<li>☐ 스프레드시트 공유 설정 "링크가 있는 모든 사용자" 해제 여부 확인 — <b>소유자 권한 필요</b></li></ul></div>';
+  }
+
+  $('#logoutBtn').addEventListener('click', logout);
+  $('#refreshBtn').addEventListener('click', function () { listCache = {}; call('api_bootstrap').then(function (b) { boot = b; renderSide(); go(current); }); });
+  $('#menuBtn').addEventListener('click', function () { $('#side').classList.toggle('open'); });
+  gate();
+})();
+</script>
+</body>
+</html>
