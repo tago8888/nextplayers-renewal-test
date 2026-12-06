@@ -17,9 +17,13 @@ window.NP_CONFIG = {
      - 기존 운영 Apps Script(AKfycbyl…) 주소는 어느 칸에도 넣지 마십시오.
      ※ 서버도 ENV를 확인하므로 테스트 사이트가 운영 DB에 기록하는 일은 이중으로 차단됩니다. */
   ENDPOINTS: {
-    test:       { intake: '', admin: '' },
+    test:       { intake: 'https://script.google.com/macros/s/AKfycbztPucLkkQZpva-sepED7AjTeut5RbgZhUW6jEZJWoXy0gZx269yxhiby9ZvFDwcW3J/exec', admin: 'https://script.google.com/macros/s/AKfycbwvxwk0aR064OjhgqSxMQOBXCZ2QzuSnIsZvj4yiodqJ7WJ6olHnmllkykB_j3aclOE/exec' },
     production: { intake: '', admin: '' }
   },
+
+  /* 관리자 화면에서 '홈페이지에 게시'한 콘텐츠(공지·연구·연구진·교육 일정)를 접수 서버에서 읽을지 여부.
+     false 이면 저장소의 data/*.json 만 사용합니다. 서버 응답이 없을 때도 자동으로 data/*.json 을 사용합니다. */
+  LIVE_CONTENT: true,
 
   /* 테스트 콘텐츠(샘플 연구자료 등) 표시 여부 — 운영 전환 시 false */
   SHOW_SAMPLE_CONTENT: true,

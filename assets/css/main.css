@@ -698,3 +698,96 @@ button.arc-card{text-align:left;font:inherit;width:100%}
   .hub__node--1,.hub__node--2,.hub__node--3,.hub__node--4{grid-column:auto;grid-row:auto;text-align:left;align-items:flex-start}
   .hub__node::after{display:none}
 }
+
+/* ===== 모바일 2열 최적화 (2026-12-06) — 모든 규칙은 모바일 미디어쿼리 안에만 있음: PC 레이아웃 불변 ===== */
+@media (max-width:900px){
+  .arc-layout{grid-template-columns:minmax(0,1fr)}          /* 가로 스크롤 원인 수정 */
+}
+@media (max-width:640px){
+  /* 카드형 그리드 → 2열 (콘텐츠가 긴 영역은 .m1 로 1열 유지) */
+  .grid.m2x,.grid:is(.grid-2,.grid-3,.grid-4,.grid-5):not(.m1):has(> .card, > .profile, > a.card){grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  /* 홀수 개: 마지막 카드는 같은 크기로 가운데 배치(과도한 확대 방지) */
+  .grid:is(.grid-2,.grid-3,.grid-4,.grid-5):not(.m1):has(> .card, > .profile, > a.card) > :last-child:nth-child(odd){grid-column:1/-1;justify-self:center;width:calc(50% - 5px)}
+  .grid:not(.m1) > .card{padding:16px 14px 15px;border-radius:14px}
+  .grid:not(.m1) > .card .icon-box{width:40px;height:40px;border-radius:10px}
+  .grid:not(.m1) > .card .icon-box svg{width:22px;height:22px}
+  .grid:not(.m1) > .card .card__title{font-size:.98rem;line-height:1.35;margin-top:10px;word-break:keep-all}
+  .grid:not(.m1) > .card .icon-box + .card__title{margin-top:12px}
+  .grid:not(.m1) > .card .card__num{font-size:.68rem}
+  .grid:not(.m1) > .card .card__num + .card__title{margin-top:4px}
+  .grid:not(.m1) > .card .card__text{font-size:.8rem;line-height:1.55;margin-top:6px;word-break:keep-all}
+  .grid:not(.m1) > .card .card__foot{margin-top:10px;gap:6px}
+  .grid:not(.m1) > .card .badge{font-size:.66rem;padding:3px 8px}
+  .grid:not(.m1) > .apply-card{min-height:0;gap:8px}
+  .grid:not(.m1) > .apply-card .card__title{margin-top:2px}
+  .grid:not(.m1) > .apply-card .link-arrow{font-size:.82rem}
+  /* 인물 카드: 사진·이름·직책·전문 분야 우선, 상세는 클릭 */
+  .grid > .profile{padding:16px 10px 14px}
+  .grid > .profile .profile__photo{width:72px;height:72px;border-width:2px}
+  .grid > .profile .profile__role{margin-top:10px;font-size:.62rem;letter-spacing:.08em}
+  .grid > .profile .profile__name{font-size:.9rem}
+  .grid > .profile .profile__aff{font-size:.74rem}
+  .grid > .profile .profile__tags{margin-top:8px;gap:4px}
+  .grid > .profile .profile__tags .tag{font-size:.66rem;padding:2px 7px}
+  .profile__more{margin-top:8px;font-size:.7rem}
+  /* 단계 흐름(flow) */
+  .flow{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .flow__step{padding:14px 14px 15px;min-height:0;transform:none;justify-content:flex-start}
+  .flow__step>*{transform:none}
+  .flow > .flow__step:last-child:nth-child(odd){grid-column:1/-1;justify-self:center;width:calc(50% - 5px)}
+  .flow__title{font-size:.95rem}
+  .flow__desc{font-size:.76rem}
+  /* R&D 4대 영역 · 연구-현장 순환 */
+  .rnd-pillars,.impact-flow{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .rnd-pillar{min-height:0;padding:16px 14px}
+  .rnd-pillar h3{font-size:1.08rem;margin-top:10px}
+  .rnd-pillar p{font-size:.78rem;line-height:1.5}
+  .rnd-pillar .ic{width:28px;height:28px}
+  /* 연구 실적·학술자료 카드 */
+  .arc-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .arc-card__visual{min-height:0;padding:12px 12px 14px}
+  .arc-card__visual .big-ic{display:none}
+  .arc-card__ribbon{font-size:.58rem;padding:2px 6px}
+  .arc-card__title{max-width:none;font-size:.88rem;margin-top:8px;word-break:keep-all}
+  .arc-card__cat{margin-top:8px;padding:3px 8px;font-size:.68rem}
+  .arc-card__foot{padding:9px 10px;font-size:.72rem;gap:6px}
+  .arc-card__foot .badge{font-size:.6rem;padding:2px 6px}
+  .arc-grid > .arc-card:last-child:nth-child(odd){grid-column:1/-1;justify-self:center;width:calc(50% - 5px)}
+  /* 연구위원: 2열 가로형으로 압축 (연구소장 단독·책임연구원 위계는 유지) */
+  .rcard--fellow{display:flex;align-items:center;gap:10px;padding:10px;text-align:left}
+  .rcard--fellow .rcard__photo{width:44px;height:44px;aspect-ratio:auto;flex-shrink:0}
+  .rcard--fellow .rcard__name{margin-top:0;font-size:.86rem}
+  .rcard--fellow .rcard__aff{font-size:.7rem}
+}
+@media (max-width:560px){
+  .rnd-pillars,.impact-flow{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+/* 인물 카드 링크·상세 보기 표시 (PC·모바일 공통, 기존 카드 모양 유지) */
+a.profile--link{color:inherit;text-decoration:none}
+a.profile--link:hover{border-color:rgba(255,122,26,.55);transform:translateY(-3px)}
+.profile__more{display:none;margin-top:12px;font-size:.78rem;font-weight:800;color:var(--np-orange)}
+@media (max-width:640px){.profile__more{display:inline-block}}
+/* R&D 비교표: 모바일은 행 단위 카드 (넥스트플레이어스 R&D 칸 강조) */
+@media (max-width:640px){
+  .compare,.compare tbody,.compare tr,.compare th,.compare td{display:block;width:100%}
+  .compare thead{display:none}
+  .compare{margin-top:18px}
+  .compare tr{margin-bottom:10px;border:1px solid var(--np-line);border-radius:12px;overflow:hidden;background:rgba(255,255,255,.02)}
+  .compare tbody th{padding:10px 14px;background:rgba(255,255,255,.05);border-bottom:1px solid var(--np-line);font-size:.92rem}
+  .compare td{display:grid;grid-template-columns:96px 1fr;gap:10px;padding:8px 14px;font-size:.84rem;border-bottom:1px solid var(--np-line)}
+  .compare td:last-child{border-bottom:0}
+  .compare td::before{content:attr(data-label);font-size:.72rem;font-weight:800;color:var(--np-dim)}
+  .compare td.is-us::before{color:var(--np-orange)}
+}
+/* 일반 표(머리글 있는 표): 모바일은 행 카드 — site.js labelTables() */
+@media (max-width:640px){
+  .table.is-stack{min-width:0}
+  .table.is-stack thead{display:none}
+  .table.is-stack,.table.is-stack tbody,.table.is-stack tr,.table.is-stack td,.table.is-stack th{display:block;width:100%}
+  .table.is-stack tr{border:1px solid var(--np-line);border-radius:12px;margin-bottom:10px;overflow:hidden}
+  .table.is-stack td,.table.is-stack tbody th{display:grid;grid-template-columns:92px 1fr;gap:10px;padding:8px 14px;border-bottom:1px solid var(--np-line);font-size:.84rem;text-align:left}
+  .table.is-stack tr > :first-child{background:rgba(255,255,255,.05);font-weight:800;color:#fff}
+  .table.is-stack tr > :last-child{border-bottom:0}
+  .table.is-stack td::before,.table.is-stack tbody th::before{content:attr(data-label);font-size:.72rem;font-weight:800;color:var(--np-dim)}
+  .table-wrap:has(.is-stack){overflow:visible;border:0;background:none}
+}

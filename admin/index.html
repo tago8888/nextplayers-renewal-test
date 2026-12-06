@@ -225,8 +225,9 @@ tbody tr{cursor:pointer}tbody tr:hover td{background:#FFF8F2}
     call = adapter;
     call('api_bootstrap').then(function (b) {
       boot = b; STATUSES = b.statuses || STATUSES;
+      if (b.siteUrl) BASE = String(b.siteUrl).replace(/\/?$/, '/');
       $('#gate').hidden = true; $('#app').hidden = false;
-      $('#who').textContent = b.email;
+      $('#who').textContent = b.email + (b.roleLabel ? ' · ' + b.roleLabel : '');
       renderSide(); go(firstView || 'dashboard'); armIdle();
     }).catch(function (err) {
       var m = /UNAUTHORIZED/.test(err.message) ? '관리자 권한이 없는 계정입니다. 허용된 관리자 계정으로 로그인해 주세요.' : '연결에 실패했습니다: ' + err.message;
@@ -250,7 +251,11 @@ tbody tr{cursor:pointer}tbody tr:hover td{background:#FFF8F2}
   /* ------------------------------------------------------------------
    *  메뉴
    * ------------------------------------------------------------------ */
-  var CONTENT_VIEWS = [['researchers', '연구진 관리', 'data/researchers.json'], ['research', '연구 실적 관리', 'data/research.json'], ['news-notice', '공지사항 관리', 'data/news.json'], ['news-activity', '활동 소식 관리', 'data/news.json']];
+  var CONTENT_VIEWS = [['news-notice', '공지사항', 'data/news.json'], ['news-activity', '활동 소식', 'data/news.json'], ['researchers', '연구진 프로필', 'data/researchers.json'], ['research', '연구 실적·자료실', 'data/research.json'], ['programs', '교육 프로그램·일정', 'data/programs.json']];
+  function role() { return (boot && boot.role) || (call === API.demo ? 'owner' : 'viewer'); }
+  function can(min) { var R = { viewer: 1, editor: 2, owner: 3 }; return (R[role()] || 0) >= R[min]; }
+  var ERRORS = { FORBIDDEN_ROLE: '이 작업 권한이 없습니다(열람자 또는 운영자 권한). 최고관리자에게 요청하세요.', UNAUTHORIZED: '관리자 권한이 없거나 해제된 계정입니다.', FIXED_OWNER: '고정 최고관리자는 Apps Script 스크립트 속성(ADMIN_EMAILS)에서만 바꿀 수 있습니다.', SELF_CHANGE: '본인 권한은 직접 바꿀 수 없습니다. 다른 최고관리자에게 요청하세요.', BAD_EMAIL: '이메일 형식이 올바르지 않습니다.', TOO_LARGE: '내용이 너무 큽니다. 본문을 나누어 주세요.' };
+  function errMsg(err) { var m = String(err && err.message || err); for (var k in ERRORS) if (m.indexOf(k) > -1) return ERRORS[k]; return m; }
   function renderSide() {
     var f = boot.forms.map(function (x) { return '<a href="#" data-view="list:' + x.key + '">' + esc(x.title.replace(' 신청', '').replace('기업·기관 협력', '기업·기관 문의')) + (x.fresh ? '<span class="cnt">' + x.fresh + '</span>' : '') + '</a>'; }).join('');
     var l = (boot.legacy || []).map(function (x) { return '<a href="#" data-view="list:' + x.key + '">' + esc(x.title) + '<span class="small">' + (x.exists ? x.total : '-') + '</span></a>'; }).join('');
@@ -258,7 +263,7 @@ tbody tr{cursor:pointer}tbody tr:hover td{background:#FFF8F2}
       '<a href="#" data-view="dashboard">대시보드</a><div class="side__group">신청 관리</div>' + f +
       '<div class="side__group">기존 데이터 (읽기 전용)</div>' + l +
       '<div class="side__group">콘텐츠 관리</div>' + CONTENT_VIEWS.map(function (c) { return '<a href="#" data-view="content:' + c[0] + '">' + c[1] + '</a>'; }).join('') +
-      '<div class="side__group">시스템</div><a href="#" data-view="settings">환경설정</a><a href="' + BASE + 'index.html" target="_blank" rel="noopener">홈페이지 보기 ↗</a>';
+      '<div class="side__group">시스템</div>' + (can('owner') ? '<a href="#" data-view="admins">관리자 권한</a>' : '') + '<a href="#" data-view="settings">환경설정</a><a href="' + BASE + 'index.html" target="_blank" rel="noopener">홈페이지 보기 ↗</a>';
     $('#side').onclick = function (e) { var a = e.target.closest('a[data-view]'); if (!a) return; e.preventDefault(); go(a.getAttribute('data-view')); $('#side').classList.remove('open'); };
   }
   function go(view) {
@@ -273,6 +278,7 @@ tbody tr{cursor:pointer}tbody tr:hover td{background:#FFF8F2}
     c.innerHTML = banner + '<div id="view"></div>';
     if (view === 'dashboard') return dashboard();
     if (view === 'settings') return settings();
+    if (view === 'admins') return adminsView();
     if (view.indexOf('list:') === 0) return listView(view.slice(5));
     if (view.indexOf('content:') === 0) return contentView(view.slice(8));
   }
@@ -371,18 +377,25 @@ tbody tr{cursor:pointer}tbody tr:hover td{background:#FFF8F2}
    *  현재 단계: 편집 → JSON 내려받기 → data 폴더 교체 후 배포.
    *  저장소 직접 쓰기 기능은 인증 검증 이후 활성화합니다.
    * ------------------------------------------------------------------ */
-  var contentState = {};
+  var contentState = {}, contentMeta = {};
   function contentView(kind) {
     var def = CONTENT_VIEWS.filter(function (c) { return c[0] === kind; })[0] || CONTENT_VIEWS[2];
     kind = def[0];
     $('#viewTitle').textContent = def[1];
     $('#view').innerHTML = '<div class="empty">불러오는 중…</div>';
     var file = def[2];
-    var p = contentState[file] ? Promise.resolve(contentState[file]) : fetch(BASE + file, { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(function (j) { contentState[file] = j; return j; });
+    var key = file.replace('data/', '').replace('.json', '');
+    var fromStatic = function () { return fetch(BASE + file, { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(function (j) { contentMeta[file] = { source: '저장소 기본본(' + file + ')' }; return j; }); };
+    var p = contentState[file] ? Promise.resolve(contentState[file]) :
+      (call === API.demo ? fromStatic() : call('api_content_get', [key]).then(function (r) {
+        if (r && r.data) { contentMeta[file] = { source: '게시본 · ' + r.updated + ' · ' + r.by }; return r.data; }
+        return fromStatic();
+      })).then(function (j) { contentState[file] = j; return j; });
     p.then(function (data) { renderContent(kind, file, data); })
       .catch(function (err) { $('#view').innerHTML = '<div class="msg msg--err">공개 콘텐츠를 불러오지 못했습니다: ' + esc(err.message) + '</div>'; });
   }
   var SCHEMAS = {
+    'programs': { arr: 'items', fields: [['id', 'ID(영문·숫자)'], ['track', '구분(공통교육·종목별 전문교육 등)'], ['title', '프로그램명'], ['desc', '소개', 'textarea'], ['status', '상태 (open=접수 중 · live=운영 중 · plan=추진 예정 · prep=준비 중)', 'select:statuses'], ['schedule', '일정(확정 시)'], ['place', '장소(확정 시)'], ['capacity', '정원(확정 시)']] },
     'news-notice': { arr: 'items', filter: { category: 'notice' }, fields: [['id', 'ID(영문·숫자)'], ['date', '날짜(YYYY-MM-DD)'], ['title', '제목'], ['summary', '요약'], ['body', '본문', 'textarea']] },
     'news-activity': { arr: 'items', filter: { category: 'activity' }, fields: [['id', 'ID(영문·숫자)'], ['date', '날짜(YYYY-MM-DD)'], ['title', '제목'], ['summary', '요약'], ['body', '본문', 'textarea'], ['image', '이미지 경로(선택)']] },
     'research': { arr: 'items', fields: [['id', 'ID'], ['title', '연구 제목'], ['category', '분류', 'select:categories'], ['field', '연구 분야', 'select:fields'], ['year', '연도'], ['period', '연구 기간'], ['researchers', '연구진(쉼표 구분)', 'list'], ['client', '발주기관'], ['summary', '연구 요약', 'textarea'], ['pdf', '보고서 PDF 경로'], ['link', '원문 링크'], ['doi', 'DOI']] },
@@ -391,15 +404,28 @@ tbody tr{cursor:pointer}tbody tr:hover td{background:#FFF8F2}
   function renderContent(kind, file, data) {
     var S = SCHEMAS[kind], all = data[S.arr];
     var items = all.map(function (it, i) { return { it: it, i: i }; }).filter(function (x) { return !S.filter || Object.keys(S.filter).every(function (k) { return x.it[k] === S.filter[k]; }); });
-    $('#view').innerHTML = '<div class="msg msg--info">공개 콘텐츠만 다룹니다(개인정보 없음). 편집 후 <b>JSON 내려받기</b> → 저장소 <code>' + esc(file) + '</code> 교체 → 테스트 환경 확인 → 배포 순서로 반영합니다. 저장소 직접 반영 기능은 관리자 인증 검증 후 활성화 예정입니다.</div>' +
-      '<div class="panel"><div class="row"><h2 style="margin:0">' + items.length + '건</h2><span class="spacer"></span><button class="btn btn-primary btn-sm" id="cAdd">+ 새 항목</button><button class="btn btn-line btn-sm" id="cDown">JSON 내려받기</button></div>' +
+    var live = call !== API.demo, dirty = !!contentState['dirty:' + file], meta = contentMeta[file] || {};
+    $('#view').innerHTML = '<div class="msg msg--info">홈페이지에 공개되는 내용만 다룹니다(신청자 개인정보 없음). 항목을 편집한 뒤 <b>홈페이지에 게시</b>를 누르면 몇 분 안에 홈페이지에 반영됩니다. 이전 게시본은 자동 보관됩니다.' +
+      (live ? '' : ' <b>데모 모드에서는 게시되지 않습니다.</b>') + '</div>' +
+      '<div class="small muted" style="margin:-6px 0 10px">현재 불러온 내용: ' + esc(meta.source || '-') + (dirty ? ' · <b style="color:#A11A1F">게시 전 변경사항 있음</b>' : '') + '</div>' +
+      '<div class="panel"><div class="row"><h2 style="margin:0">' + items.length + '건</h2><span class="spacer"></span>' +
+      (can('editor') ? '<button class="btn btn-line btn-sm" id="cAdd">+ 새 항목</button>' + (live ? '<button class="btn btn-primary btn-sm" id="cPub">홈페이지에 게시</button>' : '') : '') +
+      '<button class="btn btn-line btn-sm" id="cDown">백업 내려받기(JSON)</button></div><div id="cMsg"></div>' +
       (items.length ? items.map(function (x) {
         var label = x.it.title || x.it.name || (x.it.tier ? x.it.tier + ' (이름 미입력)' : x.it.id);
         return '<div class="list-item"><div><strong>' + esc(label) + '</strong> ' + (x.it.sample ? '<span class="st st-2">테스트</span>' : '') + (x.it.consent === false && kind === 'researchers' ? '<span class="st st-0">공개 동의 미확인</span>' : '') + '<div class="small muted">' + esc(x.it.date || x.it.year || x.it.affiliation || '') + '</div></div>' +
-          '<div class="row"><button class="btn btn-line btn-sm" data-edit="' + x.i + '">편집</button><button class="btn btn-line btn-sm" data-del="' + x.i + '">삭제</button></div></div>';
+          (can('editor') ? '<div class="row"><button class="btn btn-line btn-sm" data-edit="' + x.i + '">편집</button><button class="btn btn-line btn-sm" data-del="' + x.i + '">삭제</button></div>' : '') + '</div>';
       }).join('') : '<div class="empty">등록된 항목이 없습니다.</div>') + '</div>' +
       '<div class="panel" id="cForm" hidden></div>';
-    $('#cAdd').onclick = function () { editItem(kind, file, data, -1); };
+    if ($('#cAdd')) $('#cAdd').onclick = function () { editItem(kind, file, data, -1); };
+    if ($('#cPub')) $('#cPub').onclick = function () {
+      if (!confirm('지금 내용을 홈페이지에 게시할까요?\n(공개 동의가 없는 인물 정보는 자동으로 숨겨집니다)')) return;
+      var btn = this; btn.disabled = true; $('#cMsg').innerHTML = '<div class="msg msg--info">게시 중…</div>';
+      call('api_content_save', [file.replace('data/', '').replace('.json', ''), JSON.stringify(data)]).then(function (r) {
+        delete contentState['dirty:' + file]; contentMeta[file] = { source: '게시본 · ' + r.updated + ' · ' + (boot && boot.email) };
+        renderContent(kind, file, data); $('#cMsg').innerHTML = '<div class="msg msg--info" role="status">게시 완료 (' + esc(r.updated) + '). 홈페이지 반영까지 최대 5분 걸릴 수 있습니다.</div>';
+      }).catch(function (err) { btn.disabled = false; $('#cMsg').innerHTML = '<div class="msg msg--err" role="alert">게시 실패: ' + esc(errMsg(err)) + '</div>'; });
+    };
     $('#cDown').onclick = function () {
       var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
       a.download = file.split('/').pop(); document.body.appendChild(a); a.click(); a.remove();
@@ -407,12 +433,12 @@ tbody tr{cursor:pointer}tbody tr:hover td{background:#FFF8F2}
     $('#view').onclick = function (e) {
       var ed = e.target.closest('[data-edit]'), de = e.target.closest('[data-del]');
       if (ed) editItem(kind, file, data, +ed.getAttribute('data-edit'));
-      if (de && confirm('이 항목을 목록에서 삭제할까요? (JSON 내려받기 전까지는 실제 홈페이지에 반영되지 않습니다)')) { data[S.arr].splice(+de.getAttribute('data-del'), 1); renderContent(kind, file, data); }
+      if (de && confirm('이 항목을 목록에서 삭제할까요? (홈페이지에 게시를 눌러야 실제로 반영됩니다)')) { data[S.arr].splice(+de.getAttribute('data-del'), 1); contentState['dirty:' + file] = true; renderContent(kind, file, data); }
     };
   }
   function editItem(kind, file, data, idx) {
     var S = SCHEMAS[kind], it = idx > -1 ? data[S.arr][idx] : Object.assign({}, S.filter || {});
-    var opts = { categories: data.categories || [], fields: data.fields || [], tiers: (data.tiers || []).map(function (t) { return t.key; }) };
+    var opts = { categories: data.categories || [], fields: data.fields || [], tiers: (data.tiers || []).map(function (t) { return t.key; }), statuses: ['open', 'live', 'plan', 'prep'] };
     var html = '<h2>' + (idx > -1 ? '항목 편집' : '새 항목') + '</h2>' + S.fields.map(function (f) {
       var v = it[f[0]], id = 'ce-' + f[0], t = f[2] || 'text';
       if (t === 'textarea') return '<div class="field"><label for="' + id + '">' + f[1] + '</label><textarea class="input" id="' + id + '">' + esc(v || '') + '</textarea></div>';
@@ -434,8 +460,51 @@ tbody tr{cursor:pointer}tbody tr:hover td{background:#FFF8F2}
       if ('title' in o && !o.title) return alert('제목을 입력해 주세요.');
       if (S.filter) Object.assign(o, S.filter);
       if (idx > -1) data[S.arr][idx] = o; else data[S.arr].push(o);
+      contentState['dirty:' + file] = true;
       renderContent(kind, file, data);
     };
+  }
+
+  /* ------------------------------------------------------------------
+   *  관리자 권한 관리 (최고관리자) — 추가·변경·해제
+   * ------------------------------------------------------------------ */
+  function adminsView() {
+    $('#viewTitle').textContent = '관리자 권한';
+    if (call === API.demo) { $('#view').innerHTML = '<div class="msg msg--info">데모 모드에서는 관리자 권한을 다루지 않습니다.</div>'; return; }
+    $('#view').innerHTML = '<div class="empty">불러오는 중…</div>';
+    call('api_admins_list').then(function (L) {
+      var opt = function (sel) { return Object.keys(L.roles).map(function (k) { return '<option value="' + k + '"' + (k === sel ? ' selected' : '') + '>' + esc(L.roles[k]) + '</option>'; }).join(''); };
+      $('#view').innerHTML =
+        '<div class="msg msg--info"><b>권한 종류</b> — 최고관리자: 모든 업무 + 관리자 권한 관리 · 운영자: 신청 처리·콘텐츠 게시 · 열람자: 조회만<br>' +
+        '새 관리자를 추가한 뒤에는 <b>스프레드시트 공유(편집자)</b>도 해 주세요(Google 정책상 필요). 권한을 해제할 때는 공유도 함께 해제하세요.</div>' +
+        '<div class="panel"><h2>관리자 추가 · 변경</h2><div class="row" style="flex-wrap:wrap">' +
+        '<div class="field" style="flex:2;min-width:220px"><label for="aEmail">Google 계정 이메일</label><input class="input" id="aEmail" type="email" placeholder="name@example.com"></div>' +
+        '<div class="field"><label for="aRole">권한</label><select class="input" id="aRole">' + opt('editor') + '</select></div>' +
+        '<div class="field" style="flex:2;min-width:180px"><label for="aMemo">메모(부서·사유)</label><input class="input" id="aMemo" maxlength="200"></div></div>' +
+        '<button class="btn btn-primary" id="aSave">저장</button><div id="aMsg"></div></div>' +
+        '<div class="panel"><h2>고정 최고관리자</h2><p class="small muted">Apps Script 스크립트 속성 ADMIN_EMAILS 에서만 바꿀 수 있습니다(법인 대표 관리 계정 권장).</p>' +
+        L.fixed.map(function (e) { return '<div class="list-item"><strong>' + esc(e) + '</strong><span class="st st-3">최고관리자</span></div>'; }).join('') + '</div>' +
+        '<div class="panel"><h2>등록된 관리자 (' + L.rows.length + ')</h2>' + (L.rows.length ? L.rows.map(function (r) {
+          var on = r.status === '사용';
+          return '<div class="list-item"><div><strong>' + esc(r.email) + '</strong> <span class="st ' + (on ? 'st-1' : 'st-0') + '">' + esc(on ? r.roleLabel : '해제됨') + '</span>' +
+            '<div class="small muted">' + esc(r.memo || '') + ' · 최종수정 ' + esc(r.updated) + ' · ' + esc(r.by) + '</div></div>' +
+            '<div class="row"><select class="input" data-role="' + esc(r.email) + '" aria-label="권한 변경">' + opt(r.role) + '</select>' +
+            '<button class="btn btn-line btn-sm" data-apply="' + esc(r.email) + '">' + (on ? '권한 변경' : '다시 사용') + '</button>' +
+            (on ? '<button class="btn btn-line btn-sm" data-revoke="' + esc(r.email) + '">해제</button>' : '') + '</div></div>';
+        }).join('') : '<div class="empty">아직 추가된 관리자가 없습니다.</div>') + '</div>';
+      var save = function (email, rl, st, memo) {
+        $('#aMsg').innerHTML = '<div class="msg msg--info">저장 중…</div>';
+        return call('api_admins_save', [email, rl, st, memo]).then(function () { adminsView(); })
+          .catch(function (err) { $('#aMsg').innerHTML = '<div class="msg msg--err" role="alert">' + esc(errMsg(err)) + '</div>'; window.scrollTo(0, 0); });
+      };
+      $('#aSave').onclick = function () { save($('#aEmail').value, $('#aRole').value, '사용', $('#aMemo').value); };
+      $('#view').onclick = function (e) {
+        var ap = e.target.closest('[data-apply]'), rv = e.target.closest('[data-revoke]');
+        var find = function (em) { return L.rows.filter(function (r) { return r.email === em; })[0] || {}; };
+        if (ap) { var em = ap.getAttribute('data-apply'); save(em, document.querySelector('select[data-role="' + em + '"]').value, '사용', find(em).memo); }
+        if (rv) { var em2 = rv.getAttribute('data-revoke'); if (confirm(em2 + ' 계정의 관리자 권한을 해제할까요?\n(기록은 남고, 해제 즉시 접속이 차단됩니다)')) save(em2, find(em2).role || 'viewer', '해제', find(em2).memo); }
+      };
+    }).catch(function (err) { $('#view').innerHTML = '<div class="msg msg--err">' + esc(errMsg(err)) + '</div>'; });
   }
 
   /* ------------------------------------------------------------------

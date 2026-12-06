@@ -272,13 +272,28 @@
   }
 
   /* ---------- 공개 콘텐츠 JSON 로더 ---------- */
+  /* 관리자 화면에서 '홈페이지에 게시'한 콘텐츠가 있으면 접수 서버(공개 콘텐츠 전용 응답)에서 읽고,
+     없거나 응답이 늦으면(4초) 저장소의 data/*.json 을 그대로 사용합니다. 개인정보는 이 경로로 오지 않습니다. */
+  var LIVE_CONTENT = { 'data/news.json': 'news', 'data/research.json': 'research', 'data/researchers.json': 'researchers', 'data/programs.json': 'programs', 'data/experts.json': 'experts' };
   var cache = {};
+  function loadStatic(path) {
+    return fetch(url(path), { cache: 'no-cache' }).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    });
+  }
+  function loadLive(file) {
+    var base = CFG.APPS_SCRIPT_URL || (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? '/__mock/apps-script' : '');
+    if (!base || CFG.LIVE_CONTENT === false || !window.fetch) return Promise.reject(new Error('off'));
+    return Promise.race([
+      fetch(base + (base.indexOf('?') > -1 ? '&' : '?') + 'action=content&file=' + file).then(function (r) { return r.json(); })
+        .then(function (j) { if (!j || !j.ok || !j.data) throw new Error('none'); return j.data; }),
+      new Promise(function (_, rej) { setTimeout(function () { rej(new Error('timeout')); }, 4000); })
+    ]);
+  }
   function loadJSON(path) {
     if (!cache[path]) {
-      cache[path] = fetch(url(path), { cache: 'no-cache' }).then(function (r) {
-        if (!r.ok) throw new Error('HTTP ' + r.status);
-        return r.json();
-      });
+      cache[path] = LIVE_CONTENT[path] ? loadLive(LIVE_CONTENT[path]).catch(function () { return loadStatic(path); }) : loadStatic(path);
     }
     return cache[path];
   }
@@ -301,7 +316,20 @@
 
   window.NP = { ROOT: ROOT, MENU: MENU, icon: icon, esc: esc, url: url, loadJSON: loadJSON, badge: badge, qs: qs, hydrateIcons: hydrateIcons, config: CFG };
 
+  /* 모바일 표 → 행 카드: 머리글을 각 칸의 라벨로 복사 (표시는 CSS가 모바일에서만 전환) */
+  function labelTables() {
+    doc.querySelectorAll('.table-wrap table.table').forEach(function (t) {
+      var heads = Array.prototype.map.call(t.querySelectorAll('thead th'), function (th) { return th.textContent.trim(); });
+      if (!heads.length) return;
+      t.classList.add('is-stack');
+      t.querySelectorAll('tbody tr').forEach(function (tr) {
+        Array.prototype.forEach.call(tr.children, function (c, i) { if (heads[i] && !c.hasAttribute('data-label')) c.setAttribute('data-label', heads[i]); });
+      });
+    });
+  }
+
   function init() {
+    labelTables();
     renderHeader();
     renderFooter();
     renderEnvBanner();

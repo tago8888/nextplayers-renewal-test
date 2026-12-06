@@ -30,11 +30,11 @@
 
   /* 메인: 전문가 미리보기 (빈 프로필 템플릿) */
   R['expert-preview'] = function (el) {
-    var roles = [['FIELD EXPERT', '현장 전문가'], ['INSTRUCTOR', '전문강사진'], ['RESEARCHER', '연구진'], ['MENTOR', '멘토']];
+    var roles = [['FIELD EXPERT', '현장 전문가', 'network/#experts'], ['INSTRUCTOR', '전문강사진', 'network/#instructors'], ['RESEARCHER', '연구진', 'research/team.html'], ['MENTOR', '멘토', 'network/#mentors']];
     el.innerHTML = roles.map(function (r) {
-      return '<div class="profile"><div class="profile__photo">' + PERSON_SVG + '</div>' +
+      return '<a class="profile profile--link" href="' + url(r[2]) + '"><div class="profile__photo">' + PERSON_SVG + '</div>' +
         '<p class="profile__role">' + r[0] + '</p><p class="profile__name">' + r[1] + '</p>' +
-        '<p class="profile__aff">프로필 준비 중</p></div>';
+        '<p class="profile__aff">프로필 준비 중</p><span class="profile__more">자세히 보기 →</span></a>';
     }).join('');
     return Promise.resolve();
   };
@@ -249,7 +249,7 @@
         (m.area ? '<div class="rcard__area"><i data-icon="' + (AREA_ICON[m.area] || 'research') + '"></i>' + esc(m.area) + '</div>' : '') + credChips(m, pub) + '</button>';
     }
     return '<button type="button" class="rcard rcard--fellow" data-idx="' + i + '" aria-haspopup="dialog" aria-label="' + label + '">' + photo +
-      '<p class="rcard__name">' + name + '</p><p class="rcard__aff">' + (pub ? aff : '프로필') + '</p></button>';
+      '<div class="rcard__txt"><p class="rcard__name">' + name + '</p><p class="rcard__aff">' + (pub ? aff : '프로필') + '</p></div></button>';
   }
   R['researchers'] = function (el) {
     return NP.loadJSON('data/researchers.json').then(function (d) {
@@ -286,12 +286,24 @@
       var key = el.getAttribute('data-group');
       var g = d.groups.filter(function (x) { return x.key === key; })[0];
       if (!g) return;
-      el.innerHTML = '<div class="grid grid-4">' + g.members.map(function (m) {
+      el.innerHTML = '<div class="grid grid-4">' + g.members.map(function (m, i) {
         var pub = isPublic(m);
-        return '<div class="profile"><div class="profile__photo">' + (pub && m.photo ? '<img src="' + url(m.photo) + '" alt="' + esc(m.name) + '" loading="lazy">' : PERSON_SVG) + '</div>' +
+        return '<button type="button" class="profile" data-mi="' + i + '" aria-haspopup="dialog"><div class="profile__photo">' + (pub && m.photo ? '<img src="' + url(m.photo) + '" alt="' + esc(m.name) + '" loading="lazy">' : PERSON_SVG) + '</div>' +
           '<p class="profile__role">' + esc(g.en) + '</p><p class="profile__name' + (pub ? '' : ' is-empty') + '">' + (pub ? esc(m.name) : '프로필 준비 중') + '</p>' +
-          '<p class="profile__aff">' + (pub ? esc(m.affiliation || '') : '공개 동의 확인 후 게재') + '</p></div>';
+          '<p class="profile__aff">' + (pub ? esc([m.affiliation, m.position].filter(Boolean).join(' · ')) : '공개 동의 확인 후 게재') + '</p>' +
+          (pub && m.fields && m.fields.length ? '<div class="profile__tags">' + m.fields.slice(0, 2).map(function (f) { return '<span class="tag">' + esc(f) + '</span>'; }).join('') + '</div>' : '') +
+          '<span class="profile__more">상세 경력 보기</span></button>';
       }).join('') + '</div>';
+      el.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-mi]'); if (!b) return;
+        var m = g.members[+b.getAttribute('data-mi')] || {}, pub = isPublic(m);
+        var rows = [['affiliation', '소속'], ['position', '직책'], ['fields', '전문 분야'], ['career', '주요 경력'], ['certificates', '자격·학위']].map(function (f) {
+          var v = m[f[0]]; if (Array.isArray(v)) v = v.join(', ');
+          return '<dt>' + f[1] + '</dt><dd>' + (pub && v ? esc(v) : '<span class="dim">준비 중</span>') + '</dd>';
+        }).join('');
+        ensureModal().open('<p class="profile__role">' + esc(g.en) + '</p><h2 class="h3 mt-1" id="npModalTitle">' + (pub ? esc(m.name) : esc(g.label) + ' (프로필 준비 중)') + '</h2>' +
+          '<p class="small dim mt-2">' + esc(g.desc || '') + ' · 공개 동의를 받은 정보만 게재합니다.</p><dl class="dl">' + rows + '</dl>', b);
+      });
     });
   };
 
