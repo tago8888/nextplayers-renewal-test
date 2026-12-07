@@ -153,47 +153,93 @@ tbody tr{cursor:pointer}tbody tr:hover td{background:#FFF8F2}
       return fetch('/__mock/admin', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Mock-User': mockUser }, body: JSON.stringify({ fn: fn, args: args || [] }) })
         .then(function (r) { return r.json(); }).then(function (j) { if (!j.ok) throw new Error(j.error); return j.result; });
     },
-    demo: function (fn, args) { return Promise.resolve(Demo[fn].apply(null, args || [])); }
+    demo: function (fn, args) { return new Promise(function (res) { res(Demo[fn].apply(null, args || [])); }); }
   };
   var call = API.demo;
 
-  /* 데모(가상 데이터) — 개인정보 아님. 화면 확인용 */
+  /* 데모(가상 데이터) — 개인정보 아님. 이사회·관계자 검토용 체험 화면.
+   * 브라우저 메모리에서만 동작하며 Apps Script·스프레드시트를 호출하지 않습니다(새로고침 시 초기화). */
   var Demo = (function () {
-    var F = (window.NP_FORMS && NP_FORMS.forms) || {};
+    var F = (window.NP_FORMS && NP_FORMS.forms) || {}, LG = (window.NP_FORMS && NP_FORMS.legacy) || {};
     var db = {};
-    var names = ['가상선수A', '가상선수B', '가상선수C', '가상선수D', '가상선수E'];
+    var names = ['김가상', '이예시', '박데모', '최체험', '정가상', '한예시', '윤데모', '장체험'];
+    var memos = ['', '(가상) 전화로 접수 내용 확인', '(가상) 상담 일정 조율 중', '(가상) 안내 메일 발송 완료'];
+    var COUNTS = [8, 6, 5, 4, 4, 4];
+    function stamp(i) { var d = 6 - (i * 2) % 17; var m = d > 0 ? 12 : 11, dd = d > 0 ? d : 30 + d; return '2026-' + m + '-' + ('0' + dd).slice(-2) + ' ' + ('0' + (9 + i % 9)).slice(-2) + ':' + (i % 2 ? '30' : '05') + ':00'; }
     Object.keys(F).forEach(function (k, ki) {
       var d = F[k];
       var head = ['신청번호', '접수일시'].concat(d.fields.map(function (f) { return f.col || f.label; })).concat(['동의버전', '접수경로', '처리상태', '관리자메모', '최종수정']);
       var rows = [];
-      for (var i = 0; i < (ki === 0 ? 5 : 2); i++) {
-        var row = ['DEMO-' + d.prefix + '-' + (i + 1), '2026-12-0' + (i % 3 + 1) + ' 1' + i + ':00:00'];
+      for (var i = 0; i < (COUNTS[ki] || 3); i++) {
+        var row = ['DEMO-' + d.prefix + '-' + ('00' + (i + 1)).slice(-3), stamp(i + ki)];
         d.fields.forEach(function (f) {
-          if (f.type === 'agree') row.push(f.required ? 'Y (데모)' : '');
+          if (f.type === 'agree') row.push(f.required ? 'Y' : (i % 2 ? 'Y' : ''));
           else if (f.options) row.push(f.options[(i + ki) % f.options.length]);
-          else if (f.type === 'tel') row.push('010-0000-000' + i);
-          else if (f.type === 'email') row.push('demo' + i + '@example.com');
-          else if (/name|Name/.test(f.key)) row.push(names[i % names.length]);
-          else row.push(f.type === 'textarea' ? '(데모 입력 내용)' : '');
+          else if (f.type === 'tel') row.push('010-0000-' + ('000' + (ki * 10 + i)).slice(-4));
+          else if (f.type === 'email') row.push('demo' + ki + i + '@example.com');
+          else if (/orgName/.test(f.key)) row.push('(가상)' + ['한빛스포츠', '미래체육재단', '가나대학교', '다라기업'][i % 4]);
+          else if (/name|Name/.test(f.key)) row.push(names[(i + ki) % names.length]);
+          else row.push(f.type === 'textarea' ? '(가상 입력 내용) 검토용 예시 문장입니다.' : '');
         });
-        row.push('demo', '/apply/' + k + '.html', STATUSES[i % 4], '', '');
+        var st = i < 2 ? 0 : (i % 3) + 1;
+        row.push('v1', '/apply/' + k + '.html', STATUSES[st], memos[st], st ? stamp(i) + ' 데모관리자' : '');
         rows.push(row);
       }
       db[k] = { key: k, title: d.title, columns: head, rows: rows, legacy: false };
     });
+    Object.keys(LG).forEach(function (k) {
+      var L = LG[k], cols = ['신청번호'].concat(L.columns).concat(['처리상태', '관리자메모', '최종수정']), rows = [];
+      for (var i = 0; i < 3; i++) {
+        rows.push(['L-' + L.sheet + '-' + (i + 2)].concat(L.columns.map(function (c) {
+          if (/제출시각/.test(c)) return '2025. 0' + (i + 7) + '. 1' + i + '. 오후 2:00:00';
+          if (/연락처/.test(c)) return '010-0000-09' + i + '0';
+          if (/이메일/.test(c)) return 'legacy' + i + '@example.com';
+          if (/성함|담당자/.test(c)) return names[(i + 3) % names.length];
+          if (/회사명/.test(c)) return '(가상)기존문의기관' + (i + 1);
+          if (/종목/.test(c)) return ['축구', '수영', '배구'][i];
+          return '(가상 기존 데이터)';
+        })).concat([STATUSES[i % 2 ? 3 : 0], i % 2 ? '(가상) 처리 완료' : '', '']));
+      }
+      db[k] = { key: k, title: L.title, columns: cols, rows: rows, legacy: true };
+    });
+    var roles = { owner: '최고관리자', editor: '운영자', viewer: '열람자' };
+    var fixed = ['representative@nextplayers.example'];
+    var admins = [
+      { email: 'staff1@nextplayers.example', role: 'editor', status: '사용', memo: '(가상) 사무국 운영 담당', updated: '2026-12-01 10:00', by: fixed[0] },
+      { email: 'director@nextplayers.example', role: 'viewer', status: '사용', memo: '(가상) 이사 · 열람 전용', updated: '2026-12-02 15:20', by: fixed[0] },
+      { email: 'former@nextplayers.example', role: 'editor', status: '해제', memo: '(가상) 퇴사로 권한 해제', updated: '2026-11-28 09:10', by: fixed[0] }
+    ];
+    var ME = 'demo-reviewer@nextplayers.example';
+    function nowStr() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2) + ' ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+    function counts(k) { var t = db[k], c = t.columns.indexOf('처리상태'); return { total: t.rows.length, fresh: t.rows.filter(function (r) { return r[c] === STATUSES[0]; }).length }; }
     return {
       api_bootstrap: function () {
-        return { email: 'demo (가상 데이터)', version: 'demo', statuses: STATUSES,
-          forms: Object.keys(db).map(function (k) { return { key: k, title: db[k].title, total: db[k].rows.length, fresh: db[k].rows.filter(function (r) { return r[db[k].columns.indexOf('처리상태')] === STATUSES[0]; }).length, exists: true }; }),
-          legacy: [{ key: 'legacy_athlete', title: '[기존] 선수 사전등록', total: 0, exists: false, legacy: true }, { key: 'legacy_partner', title: '[기존] 파트너 문의', total: 0, exists: false, legacy: true }] };
+        return { email: '검토용 데모', roleLabel: '최고관리자 권한 체험', role: 'owner', env: 'demo', version: 'demo (가상 데이터)', statuses: STATUSES,
+          forms: Object.keys(F).map(function (k) { var c = counts(k); return { key: k, title: db[k].title, total: c.total, fresh: c.fresh, exists: true }; }),
+          legacy: Object.keys(LG).map(function (k) { return { key: k, title: db[k].title, total: db[k].rows.length, exists: true, legacy: true }; }) };
       },
-      api_list: function (k) { return db[k] || { key: k, title: k, columns: ['신청번호'], rows: [], legacy: true }; },
+      api_list: function (k) { if (!db[k]) throw new Error('UNKNOWN_KEY'); return JSON.parse(JSON.stringify(db[k])); },
       api_update: function (k, id, st, memo) {
         var t = db[k]; var r = t.rows.filter(function (x) { return x[0] === id; })[0]; var c = t.columns.indexOf('처리상태');
-        r[c] = st; r[c + 1] = memo; r[c + 2] = new Date().toLocaleString('ko-KR') + ' demo'; return { ok: true };
-      }
+        r[c] = st; r[c + 1] = String(memo || '').slice(0, 2000); r[c + 2] = nowStr() + ' 데모'; return { ok: true };
+      },
+      api_admins_list: function () {
+        return { fixed: fixed.slice(), roles: roles, rows: admins.map(function (a) { return { email: a.email, role: a.role, roleLabel: roles[a.role], status: a.status, memo: a.memo, updated: a.updated, by: a.by }; }) };
+      },
+      api_admins_save: function (email, role, status, memo) {
+        email = String(email || '').trim().toLowerCase();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('BAD_EMAIL');
+        if (fixed.indexOf(email) > -1) throw new Error('FIXED_OWNER');
+        if (email === ME) throw new Error('SELF_CHANGE');
+        var a = admins.filter(function (x) { return x.email === email; })[0];
+        var row = { email: email, role: roles[role] ? role : 'viewer', status: status, memo: String(memo || '').slice(0, 200), updated: nowStr(), by: ME };
+        if (a) Object.assign(a, row); else admins.push(row);
+        return { ok: true, updated: row.updated };
+      },
+      api_content_save: function () { return { ok: true, updated: nowStr() }; }
     };
   })();
+  var DEMO_ONCE = /[?&]demo(=|&|$)/.test(location.search);
 
   /* ------------------------------------------------------------------
    *  접근 화면
@@ -201,6 +247,7 @@ tbody tr{cursor:pointer}tbody tr:hover td{background:#FFF8F2}
   function gate() {
     var b = $('#gateBody');
     if (MODE === 'live') { b.innerHTML = '<span class="mode">Google 계정 인증</span><h1 id="gateTitle">관리자 확인 중</h1><p>로그인한 Google 계정의 관리자 권한을 서버에서 확인하고 있습니다…</p>'; start(API.live); return; }
+    if (DEMO_ONCE) { DEMO_ONCE = false; start(API.demo); return; }
     if (MODE === 'mock') {
       b.innerHTML = '<span class="mode">로컬 테스트 모드</span><h1 id="gateTitle">관리자 로그인 (모의)</h1>' +
         '<p>로컬 테스트 서버에서 실제 Apps Script 코드(Code.gs)로 권한을 확인합니다. 운영 환경에서는 Google 계정 로그인으로 대체됩니다.</p>' +
@@ -214,7 +261,7 @@ tbody tr{cursor:pointer}tbody tr:hover td{background:#FFF8F2}
       '<p>신청자 개인정보는 이 공개 페이지에서 조회할 수 없습니다. 관리자는 Google 계정으로 인증되는 별도 관리자 앱에서 업무를 처리합니다.</p>' +
       '<div class="gate__links">' +
       (CFG.ADMIN_APP_URL ? '<a class="btn btn-primary btn-block" href="' + esc(CFG.ADMIN_APP_URL) + '" rel="noopener">Google 계정으로 관리자 앱 열기</a>' : '<div class="msg msg--warn">관리자 앱 주소가 아직 설정되지 않았습니다. (config.js → ADMIN_APP_URL, 권한 승인 후 설정)</div>') +
-      '<button class="btn btn-line btn-block" id="demoBtn">데모 화면 보기 (가상 데이터)</button>' +
+      '<button class="btn btn-line btn-block" id="demoBtn">검토용 데모 보기 (로그인 없음 · 가상 데이터)</button>' +
       '<button class="btn btn-line btn-block" id="contentBtn">콘텐츠 관리 도구 (공개 콘텐츠 JSON)</button></div>';
     $('#demoBtn').addEventListener('click', function () { start(API.demo); });
     $('#contentBtn').addEventListener('click', function () { start(API.demo, 'content:news'); });
@@ -274,7 +321,7 @@ tbody tr{cursor:pointer}tbody tr:hover td{background:#FFF8F2}
     var sheetInfo = boot && boot.sheetName ? ' · 연결된 시트: ' + esc(boot.sheetName) : '';
     var banner = MODE === 'live' ? '<div class="banner ' + (boot && boot.env === 'production' ? 'banner--live' : 'banner--mock') + '">' + envLabel + sheetInfo + ' · Google 계정 인증됨 · 개인정보 취급에 유의하세요</div>' :
       MODE === 'mock' && call === API.mock ? '<div class="banner banner--mock">로컬 테스트 모드 · 모의 스프레드시트 데이터 (tools/.mock-data)' + sheetInfo + '</div>' :
-      '<div class="banner banner--demo">데모 화면 · 가상 데이터이며 실제 신청자 정보가 아닙니다</div>';
+      '<div class="banner banner--demo">검토용 데모 · 모든 데이터는 가상이며 실제 신청자 DB·홈페이지와 연결되지 않습니다. 변경 내용은 새로고침하면 초기화됩니다.</div>';
     c.innerHTML = banner + '<div id="view"></div>';
     if (view === 'dashboard') return dashboard();
     if (view === 'settings') return settings();
@@ -406,10 +453,10 @@ tbody tr{cursor:pointer}tbody tr:hover td{background:#FFF8F2}
     var items = all.map(function (it, i) { return { it: it, i: i }; }).filter(function (x) { return !S.filter || Object.keys(S.filter).every(function (k) { return x.it[k] === S.filter[k]; }); });
     var live = call !== API.demo, dirty = !!contentState['dirty:' + file], meta = contentMeta[file] || {};
     $('#view').innerHTML = '<div class="msg msg--info">홈페이지에 공개되는 내용만 다룹니다(신청자 개인정보 없음). 항목을 편집한 뒤 <b>홈페이지에 게시</b>를 누르면 몇 분 안에 홈페이지에 반영됩니다. 이전 게시본은 자동 보관됩니다.' +
-      (live ? '' : ' <b>데모 모드에서는 게시되지 않습니다.</b>') + '</div>' +
+      (live ? '' : ' <b>데모에서는 게시 과정을 체험만 하며 실제 홈페이지에는 반영되지 않습니다.</b>') + '</div>' +
       '<div class="small muted" style="margin:-6px 0 10px">현재 불러온 내용: ' + esc(meta.source || '-') + (dirty ? ' · <b style="color:#A11A1F">게시 전 변경사항 있음</b>' : '') + '</div>' +
       '<div class="panel"><div class="row"><h2 style="margin:0">' + items.length + '건</h2><span class="spacer"></span>' +
-      (can('editor') ? '<button class="btn btn-line btn-sm" id="cAdd">+ 새 항목</button>' + (live ? '<button class="btn btn-primary btn-sm" id="cPub">홈페이지에 게시</button>' : '') : '') +
+      (can('editor') ? '<button class="btn btn-line btn-sm" id="cAdd">+ 새 항목</button>' + '<button class="btn btn-primary btn-sm" id="cPub">홈페이지에 게시</button>' : '') +
       '<button class="btn btn-line btn-sm" id="cDown">백업 내려받기(JSON)</button></div><div id="cMsg"></div>' +
       (items.length ? items.map(function (x) {
         var label = x.it.title || x.it.name || (x.it.tier ? x.it.tier + ' (이름 미입력)' : x.it.id);
@@ -423,7 +470,7 @@ tbody tr{cursor:pointer}tbody tr:hover td{background:#FFF8F2}
       var btn = this; btn.disabled = true; $('#cMsg').innerHTML = '<div class="msg msg--info">게시 중…</div>';
       call('api_content_save', [file.replace('data/', '').replace('.json', ''), JSON.stringify(data)]).then(function (r) {
         delete contentState['dirty:' + file]; contentMeta[file] = { source: '게시본 · ' + r.updated + ' · ' + (boot && boot.email) };
-        renderContent(kind, file, data); $('#cMsg').innerHTML = '<div class="msg msg--info" role="status">게시 완료 (' + esc(r.updated) + '). 홈페이지 반영까지 최대 5분 걸릴 수 있습니다.</div>';
+        renderContent(kind, file, data); $('#cMsg').innerHTML = '<div class="msg msg--info" role="status">' + (live ? '게시 완료 (' + esc(r.updated) + '). 홈페이지 반영까지 최대 5분 걸릴 수 있습니다.' : '게시 체험 완료 (' + esc(r.updated) + ') — 데모이므로 실제 홈페이지에는 반영되지 않았습니다.') + '</div>';
       }).catch(function (err) { btn.disabled = false; $('#cMsg').innerHTML = '<div class="msg msg--err" role="alert">게시 실패: ' + esc(errMsg(err)) + '</div>'; });
     };
     $('#cDown').onclick = function () {
@@ -480,7 +527,6 @@ tbody tr{cursor:pointer}tbody tr:hover td{background:#FFF8F2}
    * ------------------------------------------------------------------ */
   function adminsView() {
     $('#viewTitle').textContent = '관리자 권한';
-    if (call === API.demo) { $('#view').innerHTML = '<div class="msg msg--info">데모 모드에서는 관리자 권한을 다루지 않습니다.</div>'; return; }
     $('#view').innerHTML = '<div class="empty">불러오는 중…</div>';
     call('api_admins_list').then(function (L) {
       var opt = function (sel) { return Object.keys(L.roles).map(function (k) { return '<option value="' + k + '"' + (k === sel ? ' selected' : '') + '>' + esc(L.roles[k]) + '</option>'; }).join(''); };
@@ -522,7 +568,7 @@ tbody tr{cursor:pointer}tbody tr:hover td{background:#FFF8F2}
    * ------------------------------------------------------------------ */
   function settings() {
     $('#viewTitle').textContent = '환경설정';
-    var modeName = { live: 'Google Apps Script 관리자 앱 (실데이터)', mock: '로컬 테스트 서버 (모의 데이터)', public: '공개 홈페이지 (데모)' }[MODE];
+    var modeName = { live: 'Google Apps Script 관리자 앱 (실데이터)', mock: '로컬 테스트 서버 (모의 데이터)', public: '공개 홈페이지 (데모)' }[MODE] + (call === API.demo ? ' · 검토용 데모(가상 데이터, 서버 연결 없음)' : '');
     $('#view').innerHTML = '<div class="panel"><h2>연결 상태</h2><table style="min-width:0"><tbody>' +
       '<tr><th>실행 모드</th><td>' + esc(modeName) + '</td></tr>' +
       '<tr><th>서버 버전</th><td>' + esc(boot.version) + '</td></tr>' +
