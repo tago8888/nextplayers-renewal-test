@@ -254,7 +254,7 @@ tbody tr{cursor:pointer}tbody tr:hover td{background:#FFF8F2}
   var CONTENT_VIEWS = [['news-notice', '공지사항', 'data/news.json'], ['news-activity', '활동 소식', 'data/news.json'], ['researchers', '연구진 프로필', 'data/researchers.json'], ['research', '연구 실적·자료실', 'data/research.json'], ['programs', '교육 프로그램·일정', 'data/programs.json']];
   function role() { return (boot && boot.role) || (call === API.demo ? 'owner' : 'viewer'); }
   function can(min) { var R = { viewer: 1, editor: 2, owner: 3 }; return (R[role()] || 0) >= R[min]; }
-  var ERRORS = { FORBIDDEN_ROLE: '이 작업 권한이 없습니다(열람자 또는 운영자 권한). 최고관리자에게 요청하세요.', UNAUTHORIZED: '관리자 권한이 없거나 해제된 계정입니다.', FIXED_OWNER: '고정 최고관리자는 Apps Script 스크립트 속성(ADMIN_EMAILS)에서만 바꿀 수 있습니다.', SELF_CHANGE: '본인 권한은 직접 바꿀 수 없습니다. 다른 최고관리자에게 요청하세요.', BAD_EMAIL: '이메일 형식이 올바르지 않습니다.', TOO_LARGE: '내용이 너무 큽니다. 본문을 나누어 주세요.' };
+  var ERRORS = { BAD_ID: '항목 ID에 허용되지 않는 문자가 있습니다(영문·숫자·하이픈만, 이메일·전화번호 금지). 해당 항목을 편집해 ID를 비우고 다시 게시하세요.', BAD_DATE: '날짜 형식이 올바르지 않습니다(예: 2026-12-07).', FORBIDDEN_ROLE: '이 작업 권한이 없습니다(열람자 또는 운영자 권한). 최고관리자에게 요청하세요.', UNAUTHORIZED: '관리자 권한이 없거나 해제된 계정입니다.', FIXED_OWNER: '고정 최고관리자는 Apps Script 스크립트 속성(ADMIN_EMAILS)에서만 바꿀 수 있습니다.', SELF_CHANGE: '본인 권한은 직접 바꿀 수 없습니다. 다른 최고관리자에게 요청하세요.', BAD_EMAIL: '이메일 형식이 올바르지 않습니다.', TOO_LARGE: '내용이 너무 큽니다. 본문을 나누어 주세요.' };
   function errMsg(err) { var m = String(err && err.message || err); for (var k in ERRORS) if (m.indexOf(k) > -1) return ERRORS[k]; return m; }
   function renderSide() {
     var f = boot.forms.map(function (x) { return '<a href="#" data-view="list:' + x.key + '">' + esc(x.title.replace(' 신청', '').replace('기업·기관 협력', '기업·기관 문의')) + (x.fresh ? '<span class="cnt">' + x.fresh + '</span>' : '') + '</a>'; }).join('');
@@ -436,8 +436,15 @@ tbody tr{cursor:pointer}tbody tr:hover td{background:#FFF8F2}
       if (de && confirm('이 항목을 목록에서 삭제할까요? (홈페이지에 게시를 눌러야 실제로 반영됩니다)')) { data[S.arr].splice(+de.getAttribute('data-del'), 1); contentState['dirty:' + file] = true; renderContent(kind, file, data); }
     };
   }
+  var ID_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/, DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+  function today_() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
   function editItem(kind, file, data, idx) {
     var S = SCHEMAS[kind], it = idx > -1 ? data[S.arr][idx] : Object.assign({}, S.filter || {});
+    if (idx < 0) {   // 새 항목: ID·날짜 자동 입력(직접 입력 실수 방지)
+      var has = function (k) { return S.fields.some(function (f) { return f[0] === k; }); };
+      if (has('date')) it.date = today_();
+      if (has('id')) it.id = ((S.filter && S.filter.category) || kind.split('-')[0]) + '-' + today_().replace(/-/g, '') + '-' + Math.random().toString(36).slice(2, 6);
+    }
     var opts = { categories: data.categories || [], fields: data.fields || [], tiers: (data.tiers || []).map(function (t) { return t.key; }), statuses: ['open', 'live', 'plan', 'prep'] };
     var html = '<h2>' + (idx > -1 ? '항목 편집' : '새 항목') + '</h2>' + S.fields.map(function (f) {
       var v = it[f[0]], id = 'ce-' + f[0], t = f[2] || 'text';
@@ -458,6 +465,9 @@ tbody tr{cursor:pointer}tbody tr:hover td{background:#FFF8F2}
         else o[f[0]] = el.value.trim();
       });
       if ('title' in o && !o.title) return alert('제목을 입력해 주세요.');
+      if (o.id && !ID_RE.test(o.id)) return alert('ID는 영문·숫자·하이픈(-)만 쓸 수 있습니다.\n이메일·전화번호 등 개인정보를 넣지 마세요. (비워 두면 자동으로 만들어집니다)');
+      if ('id' in o && !o.id) o.id = ((S.filter && S.filter.category) || kind.split('-')[0]) + '-' + today_().replace(/-/g, '') + '-' + Math.random().toString(36).slice(2, 6);
+      if (o.date && !DATE_RE.test(o.date)) return alert('날짜는 ' + today_() + ' 형식(연-월-일)으로 입력해 주세요.');
       if (S.filter) Object.assign(o, S.filter);
       if (idx > -1) data[S.arr][idx] = o; else data[S.arr].push(o);
       contentState['dirty:' + file] = true;
